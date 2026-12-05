@@ -30,7 +30,7 @@ namespace image {
     template <std::size_t N, std::size_t M>
     inline void print_image(const RGBImage<N, M>& image);
 
-    [[nodiscard]] constexpr GreyPixel convert_rgb_to_grey(const RGBPixel& pixel) noexcept;
+    [[nodiscard]] inline constexpr GreyPixel convert_rgb_to_grey(const RGBPixel& pixel) noexcept;
 
     template <std::size_t N, std::size_t M>
     [[nodiscard]] GreyImage<N, M> convert_rgb_to_grey_img(const RGBImage<N, M>& src) noexcept;
