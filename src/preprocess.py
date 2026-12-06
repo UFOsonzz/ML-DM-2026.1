@@ -1,63 +1,63 @@
 import shutil
 from pathlib import Path
 
-import cv2
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "processed"
+RAW_DIR = ROOT / "data" / "raw" / "hello-og-helmet-safety"
+OUTPUT_DIR = ROOT / "data" / "processed"
 
-with open(RAW / "data.yaml") as f:
-    names = yaml.safe_load(f)["names"]
+SPLITS = {"train": "train", "val": "valid", "test": "test"}
+CLASS_NAMES = ["helmet", "no-helmet"]
+CLASS_MAP = {"helmet": 0, "no helmet": 1, "nohelmet": 1}
 
-for split in ["train", "valid", "test"]:
-    (OUT / split / "images").mkdir(parents=True, exist_ok=True)
-    (OUT / split / "labels").mkdir(parents=True, exist_ok=True)
+with open(RAW_DIR / "data.yaml", encoding="utf-8") as f:
+    old_names = yaml.safe_load(f)["names"]
 
-    kept = 0
-    dropped = 0
+id_map = {}
+for old_id, name in enumerate(old_names):
+    name = name.lower().replace("-", " ")
+    if name in CLASS_MAP:
+        id_map[old_id] = CLASS_MAP[name]
 
-    for img_path in (RAW / split / "images").glob("*"):
-        label_path = RAW / split / "labels" / (img_path.stem + ".txt")
+assert set(id_map.values()) == {0, 1}, f"Unexpected class names: {old_names}"
 
-        if not label_path.exists():
-            dropped += 1
+shutil.rmtree(OUTPUT_DIR, ignore_errors=True)
+objects = [0, 0]
+
+for split, folder in SPLITS.items():
+    (OUTPUT_DIR / "images" / split).mkdir(parents=True)
+    (OUTPUT_DIR / "labels" / split).mkdir(parents=True)
+    count = 0
+
+    for image in (RAW_DIR / folder / "images").glob("*.jpg"):
+        label = RAW_DIR / folder / "labels" / (image.stem + ".txt")
+        if not label.exists():
             continue
 
-        if cv2.imread(str(img_path)) is None:
-            dropped += 1
-            continue
+        lines = []
+        for line in label.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 5 and int(parts[0]) in id_map:
+                new_id = id_map[int(parts[0])]
+                lines.append(f"{new_id} {' '.join(parts[1:])}")
+                objects[new_id] += 1
 
-        valid = True
-        with open(label_path) as f:
-            for line in f:
-                parts = line.split()
-                if len(parts) == 0:
-                    continue
-                if len(parts) != 5:
-                    valid = False
-                elif int(parts[0]) < 0 or int(parts[0]) >= len(names):
-                    valid = False
-                elif any(float(v) < 0 or float(v) > 1 for v in parts[1:]):
-                    valid = False
+        if lines:
+            shutil.copy(image, OUTPUT_DIR / "images" / split / image.name)
+            (OUTPUT_DIR / "labels" / split / label.name).write_text("\n".join(lines) + "\n")
+            count += 1
 
-        if not valid:
-            dropped += 1
-            continue
+    print(f"{split}: {count} images")
 
-        shutil.copy(img_path, OUT / split / "images" / img_path.name)
-        shutil.copy(label_path, OUT / split / "labels" / label_path.name)
-        kept += 1
+print(f"helmet: {objects[0]} objects, no-helmet: {objects[1]} objects")
 
-    print(split, "- kept:", kept, "- dropped:", dropped)
-
-data = {
-    "path": str(OUT.resolve()),
-    "train": "train/images",
-    "val": "valid/images",
-    "test": "test/images",
-    "names": names,
+config = {
+    "path": str(OUTPUT_DIR),
+    "train": "images/train",
+    "val": "images/val",
+    "test": "images/test",
+    "names": CLASS_NAMES,
 }
-with open(OUT / "data.yaml", "w") as f:
-    yaml.dump(data, f, sort_keys=False)
+with open(OUTPUT_DIR / "data.yaml", "w") as f:
+    yaml.safe_dump(config, f, sort_keys=False)
