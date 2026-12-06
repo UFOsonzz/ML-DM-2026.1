@@ -1,32 +1,42 @@
+# Motorcycle Helmet Detection (YOLOv8)
 
-Data Pipeline : download from roboflow -> preprocess
+## Dataset (`hello-og-helmet-safety`)
 
-train - kept: 1545 - dropped: 0
-valid - kept: 438 - dropped: 0
-test - kept: 232 - dropped: 0
+Downloaded from Roboflow via `src/download_data.py` and filtered into 2 classes (`helmet`, `no-helmet`) via `src/preprocess.py`.
 
---> eda.py 
+```text
+=== TRAIN (5793 images, 0 empty, 18377 boxes) ===
+  [0] helmet      : 12832 ( 69.8%)
+  [1] no-helmet   :  5545 ( 30.2%)
+  Avg box size (w x h): 0.065 x 0.103
 
-=== TRAIN (1545 images,3 empty, 4711 boxes) ===
-  [0] full-faced  :  1865 ( 39.6%)
-  [1] half-faced  :  2055 ( 43.6%)
-  [2] invalid     :   529 ( 11.2%)
-  [3] no helmet   :   262 (  5.6%)
-  Avg box size (w x h):0.071 x0.144
+=== VAL (1647 images, 0 empty, 5172 boxes) ===
+  [0] helmet      :  3489 ( 67.5%)
+  [1] no-helmet   :  1683 ( 32.5%)
+  Avg box size (w x h): 0.065 x 0.102
 
-=== VALID (438 images,1 empty, 1451 boxes) ===
-  [0] full-faced  :   565 ( 38.9%)
-  [1] half-faced  :   650 ( 44.8%)
-  [2] invalid     :   159 ( 11.0%)
-  [3] no helmet   :    77 (  5.3%)
-  Avg box size (w x h):0.071 x0.142
+=== TEST (834 images, 0 empty, 2603 boxes) ===
+  [0] helmet      :  1786 ( 68.6%)
+  [1] no-helmet   :   817 ( 31.4%)
+  Avg box size (w x h): 0.065 x 0.101
+```
 
-=== TEST (232 images,2 empty, 822 boxes) ===
-  [0] full-faced  :   323 ( 39.3%)
-  [1] half-faced  :   367 ( 44.6%)
-  [2] invalid     :    93 ( 11.3%)
-  [3] no helmet   :    39 (  4.7%)
-  Avg box size (w x h):0.071 x0.143
+## YOLOv8s Test Evaluation (`yolov8s_helmet`)
 
+Trained for 50 epochs (`imgsz=640`, `batch=16`, `device=mps`). Best weights saved at `weights/yolov8s_helmet_best.pt`.
 
-for yolo pipeline : train.py -> eval.py -> predict.py
+- **Precision**: `0.9179` | **Recall**: `0.8949`
+- **mAP@0.5**: `0.9402` | **mAP@0.5:0.95**: `0.6808`
+- `[0] helmet`: `P=0.917`, `R=0.909`, `AP50=0.944`, `AP=0.683`
+- `[1] no-helmet`: `P=0.918`, `R=0.881`, `AP50=0.936`, `AP=0.678`
+
+## Usage
+
+```bash
+.venv/bin/python src/download_data.py
+.venv/bin/python src/preprocess.py
+.venv/bin/python src/eda.py
+.venv/bin/python src/pipeline/train.py --model yolov8s.pt --epochs 50 --batch 16
+.venv/bin/python src/pipeline/eval.py --name yolov8s_helmet --split test
+.venv/bin/python src/pipeline/predict.py --name yolov8s_helmet --limit 20
+```

@@ -8,11 +8,11 @@ DATA_DIR = ROOT / "data" / "processed"
 with open(DATA_DIR / "data.yaml") as f:
     names = yaml.safe_load(f)["names"]
 
-for split in ["train", "valid", "test"]:
+for split in ["train", "val", "test"]:
     counts = Counter()
     empty_files = 0
     widths, heights = [], []
-    label_files = list((DATA_DIR / split / "labels").glob("*.txt"))
+    label_files = list((DATA_DIR / "labels" / split).glob("*.txt"))
 
     for lf in label_files:
         lines = [l.strip() for l in
