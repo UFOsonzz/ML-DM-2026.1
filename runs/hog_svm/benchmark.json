@@ -1,0 +1,23 @@
+{
+  "method": "HOG descriptors + linear SVM (one-vs-rest) + multiscale sliding windows",
+  "classes": [
+    "helmet",
+    "no-helmet"
+  ],
+  "train_windows": 151843,
+  "train_seconds": 402.97021659999155,
+  "hog_features": 324,
+  "test_images": 855,
+  "proposal_count": 3200265,
+  "proposal_recall_by_iou": {
+    "0.25": 0.8647714175950826,
+    "0.5": 0.5159431425278524
+  },
+  "test_inference_seconds": 420.6316912000184,
+  "evaluation_seconds": 771.0408530000132,
+  "mAP50_95": 0.0017262362149727275,
+  "AP50_95_by_class": {
+    "0": 0.0024741993728300037,
+    "1": 0.000978273057115451
+  }
+}

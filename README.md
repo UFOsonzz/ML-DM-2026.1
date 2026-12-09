@@ -71,3 +71,19 @@ recall and the class-wise AP show that sliding-window coverage and the
 classical feature representation remain limiting. This is a slow experimental
 baseline, not a production-ready detector. Full measurements are in
 `runs/haar_adaboost/benchmark.json`.
+
+### HOG + Linear SVM comparison
+
+`src/pipeline/hog_svm_detector.py` trains a one-vs-rest Linear SVM over HOG
+descriptors using the same windows, test split, NMS, and AP evaluator. Run it
+with `python src/pipeline/hog_svm_detector.py`. On the same 855 test images it
+reached mAP50–95 **0.001726**, slightly below Haar + AdaBoost (**0.001741**).
+It did score better on `no-helmet` AP (0.000978 vs. 0.000398), but lower on
+`helmet` AP (0.002474 vs. 0.003085). Its training and inference were faster:
+403 s and 421 s, compared with 1,547 s and 1,207 s for Haar + AdaBoost. Full
+measurements are in `runs/hog_svm/benchmark.json`.
+
+The YOLOv8n checkpoint already in `runs/pipeline` has three old class names
+(`full-faced`, `half-faced`, `no-helmet`), while the current processed dataset
+has two (`helmet`, `no-helmet`), so its test metrics do not form a valid
+comparison for the current label mapping.

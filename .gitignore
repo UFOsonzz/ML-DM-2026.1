@@ -9,3 +9,5 @@ Thumbs.db
 docs/
 runs/haar_adaboost/haar_adaboost.joblib
 runs/haar_adaboost/train_summary.json
+runs/hog_svm/hog_linear_svm.joblib
+runs/detect/val-*/
