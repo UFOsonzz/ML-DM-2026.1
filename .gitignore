@@ -7,5 +7,5 @@ __pycache__/
 Thumbs.db
 .vscode
 docs/
-runs/xgboost/helmet_xgb.json
-runs/xgboost/train_summary.json
+runs/haar_adaboost/haar_adaboost.joblib
+runs/haar_adaboost/train_summary.json
