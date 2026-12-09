@@ -6,3 +6,5 @@ matplotlib
 torch 
 torchvision
 ultralytics
+xgboost>=2.0
+scikit-learn
