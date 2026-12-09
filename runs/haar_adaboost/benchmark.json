@@ -1,0 +1,25 @@
+{
+  "method": "Haar-like features + AdaBoost objectness cascade + AdaBoost helmet classifier",
+  "classes": [
+    "helmet",
+    "no-helmet"
+  ],
+  "train_windows": 151843,
+  "train_seconds": 1546.7709577999776,
+  "haar_features": 192,
+  "hog_features": 324,
+  "total_features": 516,
+  "test_images": 855,
+  "proposal_count": 3200265,
+  "proposal_recall_by_iou": {
+    "0.25": 0.8647714175950826,
+    "0.5": 0.5159431425278524
+  },
+  "test_inference_seconds": 1206.6918827999616,
+  "evaluation_seconds": 481.51380449999124,
+  "mAP50_95": 0.0017414865775817032,
+  "AP50_95_by_class": {
+    "0": 0.0030845998317227713,
+    "1": 0.00039837332344063483
+  }
+}

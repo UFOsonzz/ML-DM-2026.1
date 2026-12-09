@@ -31,40 +31,43 @@ test - kept: 232 - dropped: 0
 
 for yolo pipeline : train.py -> eval.py -> predict.py
 
-## Classical XGBoost detector
+## Haar + AdaBoost detector
 
-The `src/pipeline/xgb_detector.py` pipeline is a CPU-friendly, non-neural baseline.
-It generates multiscale windows sized around the helmet annotations, describes each
-window with HOG and an HSV histogram, and classifies it with a multiclass XGBoost
-model (the final class is background). Class-specific non-maximum suppression is
-used at inference. It reads standard YOLO detection labels and supports both
-`images/train` + `labels/train` and `train/images` + `train/labels` layouts.
-
-Install dependencies and prepare the processed data as described above, then run:
+The `src/pipeline/haar_adaboost_detector.py` pipeline is a classical detector with
+no deep learning. It combines a fixed bank of Haar-like contrast features with
+HOG descriptors, then uses AdaBoost for object-vs-background screening and
+helmet/no-helmet classification. Multiscale sliding windows and NMS produce the
+detections. Window scales are tuned for the small boxes in Roboflow version 1.
+Training uses the `train` split; AP is measured on the held-out `test` split at
+IoU 0.50 through 0.95.
 
 ```powershell
 pip install -r requirements.txt
 python src/preprocess.py
-python src/pipeline/xgb_detector.py --benchmark
+python src/pipeline/haar_adaboost_detector.py --benchmark
 ```
 
-The benchmark trains on `train`, then evaluates `test` at IoU thresholds 0.50 to
-0.95 in steps of 0.05. It saves the model and a JSON report under
-`runs/xgboost/`. The report includes training time, test feature extraction time,
-proposal count, per-class AP, and mean AP. The existing YOLO pipeline can be used
-as a reference, but compare results only when it was evaluated on the same split
-and class mapping. This baseline is intended for CPU experiments; dense windows
-and HOG extraction make it slower than a production detector.
+The model and benchmark JSON are saved under `runs/haar_adaboost/`. Use
+`--eval-only` to evaluate the saved model again without retraining.
 
-### Benchmark (Roboflow version 1)
+### Benchmark (processed Roboflow version 1)
 
-The dataset was collapsed to two classes: `helmet` (source `helmet`) and
-`no-helmet`; bike and number-plate annotations were excluded. The processed
-splits contain 5,921 train, 1,690 validation, and 855 test images. On the full
-test split, this baseline reached **mAP50–95 = 0.00269** (helmet AP50–95
-0.00404; no-helmet 0.00135). Training used 262,825 windows and took 541 seconds;
-test feature extraction took 188 seconds and metric evaluation took 247 seconds.
+The processed dataset has 5,921 train, 1,690 validation, and 855 test images,
+with `helmet` and `no-helmet` classes. Full test results for the Haar + HOG +
+AdaBoost detector:
 
-The proposal generator only covered 15.3% of test ground-truth boxes at IoU 0.50
-(53.6% at IoU 0.25), which limits the detector. Treat this as a low-performing
-classical baseline. Full measurements are in `runs/xgboost/benchmark.json`.
+| Metric | Result |
+| --- | ---: |
+| mAP50–95 | 0.00174 |
+| helmet AP50–95 | 0.00308 |
+| no-helmet AP50–95 | 0.00040 |
+| Proposal recall at IoU 0.25 / 0.50 | 86.5% / 51.6% |
+| Train windows / training time | 151,843 / 1,547 s |
+| Test inference / metric evaluation | 1,207 s / 482 s |
+
+Adding HOG to the Haar-only features improved mAP50–95 from 0.000276 to
+0.001741 (about 6.3×), but the absolute detection quality remains poor. Proposal
+recall and the class-wise AP show that sliding-window coverage and the
+classical feature representation remain limiting. This is a slow experimental
+baseline, not a production-ready detector. Full measurements are in
+`runs/haar_adaboost/benchmark.json`.
