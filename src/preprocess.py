@@ -9,7 +9,18 @@ OUTPUT_DIR = ROOT / "data" / "processed"
 
 SPLITS = {"train": "train", "val": "valid", "test": "test"}
 CLASS_NAMES = ["helmet", "no-helmet"]
-CLASS_MAP = {"helmet": 0, "no helmet": 1, "nohelmet": 1}
+# Collapse helmet-condition variants to the helmet-present class, while keeping
+# no-helmet separate. Drop unrelated objects such as bikes and number plates.
+CLASS_MAP = {
+    "helmet": 0,
+    "helmetbike": 0,
+    "helmet bike": 0,
+    "full faced": 0,
+    "half faced": 0,
+    "invalid": 0,
+    "no helmet": 1,
+    "nohelmet": 1,
+}
 
 with open(RAW_DIR / "data.yaml", encoding="utf-8") as f:
     old_names = yaml.safe_load(f)["names"]
@@ -43,10 +54,13 @@ for split, folder in SPLITS.items():
                 lines.append(f"{new_id} {' '.join(parts[1:])}")
                 objects[new_id] += 1
 
-        if lines:
-            shutil.copy(image, OUTPUT_DIR / "images" / split / image.name)
-            (OUTPUT_DIR / "labels" / split / label.name).write_text("\n".join(lines) + "\n")
-            count += 1
+        # Retain images with no helmet labels as useful negative examples. This
+        # includes images whose original annotations only describe bikes/plates.
+        shutil.copy(image, OUTPUT_DIR / "images" / split / image.name)
+        (OUTPUT_DIR / "labels" / split / label.name).write_text(
+            "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8"
+        )
+        count += 1
 
     print(f"{split}: {count} images")
 
