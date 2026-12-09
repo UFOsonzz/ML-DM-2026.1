@@ -54,7 +54,9 @@ def proposals(width: int, height: int) -> list[tuple[int, int, int, int]]:
         hh = max(32, int(ww * 2.0))
         if ww > width or hh > height:
             continue
-        sx, sy = max(12, ww // 2), max(12, hh // 2)
+        # A 75% window stride keeps proposal overlap useful while limiting HOG
+        # extraction cost on the full dataset.
+        sx, sy = max(12, 3 * ww // 4), max(12, 3 * hh // 4)
         xs = list(range(0, width - ww + 1, sx))
         ys = list(range(0, height - hh + 1, sy))
         if not xs or xs[-1] != width - ww:
@@ -141,19 +143,28 @@ def nms(boxes, scores, threshold=0.35):
 
 def evaluate(model, rows, class_count: int):
     thresholds = np.arange(0.5, 0.96, 0.05)
+    # Predict and run NMS once per image/class, then reuse detections for each AP threshold.
+    detections_by_class = [[] for _ in range(class_count)]
+    gt_counts = [0] * class_count
+    for name, size, gt, boxes, feats, _ in rows:
+        probabilities = model.predict_proba(feats) if len(feats) else np.empty((0, class_count + 1))
+        for cls in range(class_count):
+            gt_boxes = [b[1:] for b in gt if b[0] == cls]
+            gt_counts[cls] += len(gt_boxes)
+            if not len(probabilities):
+                continue
+            scores = probabilities[:, cls]
+            for i in nms(boxes, scores, 0.35):
+                # Keep low-confidence detections for ranking; AP should not be
+                # truncated by a high deployment confidence threshold.
+                if scores[i] >= 0.001:
+                    detections_by_class[cls].append((float(scores[i]), name, boxes[i], gt_boxes))
     per_class = {}
     for cls in range(class_count):
+        detections = sorted(detections_by_class[cls], key=lambda x: x[0], reverse=True)
+        gt_count = gt_counts[cls]
         aps = []
         for threshold in thresholds:
-            detections, gt_count = [], 0
-            for name, size, gt, boxes, feats, _ in rows:
-                gt_boxes = [b[1:] for b in gt if b[0] == cls]
-                gt_count += len(gt_boxes)
-                scores = model.predict_proba(feats)[:, cls] if len(feats) else []
-                selected = nms(boxes, scores, 0.35) if len(scores) else []
-                selected = [i for i in selected if scores[i] >= 0.2]
-                detections.extend((float(scores[i]), name, boxes[i], gt_boxes) for i in selected)
-            detections.sort(key=lambda x: x[0], reverse=True)
             tp, fp, matched = [], [], set()
             for _, name, box, gt_boxes in detections:
                 best, best_i = 0, -1
@@ -183,33 +194,50 @@ def evaluate(model, rows, class_count: int):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", action="store_true", help="train then score held-out test split")
+    parser.add_argument("--eval-only", action="store_true", help="score test split using the saved model")
     args = parser.parse_args()
     config = yaml.safe_load((DATA_DIR / "data.yaml").read_text(encoding="utf-8"))
     names = config.get("names", [])
     if isinstance(names, dict):
         names = [names[k] for k in sorted(names, key=lambda x: int(x))]
-    t0 = time.perf_counter()
-    X, y = collect("train", True)
     class_count = len(names)
-    y = np.where(y < 0, class_count, y)
-    model = XGBClassifier(n_estimators=350, max_depth=6, learning_rate=0.06,
-                          subsample=0.85, colsample_bytree=0.8,
-                          objective="multi:softprob", num_class=class_count + 1,
-                          eval_metric="mlogloss", n_jobs=-1, random_state=42)
-    model.fit(X, y)
     RUN_DIR.mkdir(parents=True, exist_ok=True)
-    model.save_model(str(RUN_DIR / "helmet_xgb.json"))
-    train_seconds = time.perf_counter() - t0
-    print(f"Training: {X.shape[0]} windows, {train_seconds:.1f}s")
-    if args.benchmark:
+    model_path = RUN_DIR / "helmet_xgb.json"
+    summary_path = RUN_DIR / "train_summary.json"
+    if args.eval_only:
+        model = XGBClassifier()
+        model.load_model(str(model_path))
+        training = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+        train_windows = training.get("train_windows")
+        train_seconds = training.get("train_seconds")
+    else:
+        t0 = time.perf_counter()
+        X, y = collect("train", True)
+        y = np.where(y < 0, class_count, y)
+        model = XGBClassifier(n_estimators=80, max_depth=4, learning_rate=0.08,
+                              subsample=0.85, colsample_bytree=0.8,
+                              objective="multi:softprob", num_class=class_count + 1,
+                              eval_metric="mlogloss", tree_method="hist", max_bin=64,
+                              n_jobs=-1, random_state=42)
+        model.fit(X, y)
+        train_seconds = time.perf_counter() - t0
+        train_windows = int(X.shape[0])
+        model.save_model(str(model_path))
+        summary_path.write_text(json.dumps({"train_windows": train_windows,
+                                            "train_seconds": train_seconds}, indent=2), encoding="utf-8")
+        print(f"Training: {train_windows} windows, {train_seconds:.1f}s")
+    if args.benchmark or args.eval_only:
         start = time.perf_counter()
         rows = collect("test", False)
-        infer_seconds = time.perf_counter() - start
-        scores = evaluate(model, rows, len(names))
+        feature_seconds = time.perf_counter() - start
+        evaluation_start = time.perf_counter()
+        scores = evaluate(model, rows, class_count)
+        evaluation_seconds = time.perf_counter() - evaluation_start
         report = {"method": "HOG + HSV histogram + multiscale windows + XGBoost",
-                  "classes": names, "train_windows": int(X.shape[0]), "train_seconds": train_seconds,
+                  "classes": names, "train_windows": train_windows, "train_seconds": train_seconds,
                   "test_images": len(rows), "proposal_count": int(sum(len(r[3]) for r in rows)),
-                  "test_feature_seconds": infer_seconds, "mAP50_95": float(np.mean(list(scores.values()))) if scores else 0,
+                  "test_feature_seconds": feature_seconds, "evaluation_seconds": evaluation_seconds,
+                  "mAP50_95": float(np.mean(list(scores.values()))) if scores else 0,
                   "AP50_95_by_class": scores}
         (RUN_DIR / "benchmark.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(json.dumps(report, indent=2))
