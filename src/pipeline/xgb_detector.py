@@ -191,6 +191,17 @@ def evaluate(model, rows, class_count: int):
     return per_class
 
 
+def proposal_recall(rows, thresholds=(0.25, 0.5)):
+    best_ious = []
+    for _, _, gt, boxes, _, _ in rows:
+        for target in gt:
+            best_ious.append(max((iou(box, target[1:]) for box in boxes), default=0.0))
+    if not best_ious:
+        return {str(t): 0.0 for t in thresholds}
+    values = np.asarray(best_ious)
+    return {str(t): float(np.mean(values >= t)) for t in thresholds}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", action="store_true", help="train then score held-out test split")
@@ -230,12 +241,14 @@ def main():
         start = time.perf_counter()
         rows = collect("test", False)
         feature_seconds = time.perf_counter() - start
+        proposal_recalls = proposal_recall(rows)
         evaluation_start = time.perf_counter()
         scores = evaluate(model, rows, class_count)
         evaluation_seconds = time.perf_counter() - evaluation_start
         report = {"method": "HOG + HSV histogram + multiscale windows + XGBoost",
                   "classes": names, "train_windows": train_windows, "train_seconds": train_seconds,
                   "test_images": len(rows), "proposal_count": int(sum(len(r[3]) for r in rows)),
+                  "proposal_recall_by_iou": proposal_recalls,
                   "test_feature_seconds": feature_seconds, "evaluation_seconds": evaluation_seconds,
                   "mAP50_95": float(np.mean(list(scores.values()))) if scores else 0,
                   "AP50_95_by_class": scores}

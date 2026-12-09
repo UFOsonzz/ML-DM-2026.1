@@ -55,3 +55,16 @@ proposal count, per-class AP, and mean AP. The existing YOLO pipeline can be use
 as a reference, but compare results only when it was evaluated on the same split
 and class mapping. This baseline is intended for CPU experiments; dense windows
 and HOG extraction make it slower than a production detector.
+
+### Benchmark (Roboflow version 1)
+
+The dataset was collapsed to two classes: `helmet` (source `helmet`) and
+`no-helmet`; bike and number-plate annotations were excluded. The processed
+splits contain 5,921 train, 1,690 validation, and 855 test images. On the full
+test split, this baseline reached **mAP50–95 = 0.00269** (helmet AP50–95
+0.00404; no-helmet 0.00135). Training used 262,825 windows and took 541 seconds;
+test feature extraction took 188 seconds and metric evaluation took 247 seconds.
+
+The proposal generator only covered 15.3% of test ground-truth boxes at IoU 0.50
+(53.6% at IoU 0.25), which limits the detector. Treat this as a low-performing
+classical baseline. Full measurements are in `runs/xgboost/benchmark.json`.
