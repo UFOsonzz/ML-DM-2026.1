@@ -190,6 +190,47 @@ int main() {
         all_ok &= check_layer("Block(Conv->BN->LeakyReLU->MaxPool)", {&conv, &bn, &act, &pool}, x, 206);
     }
 
-    std::cout << "\nSummary: " << (all_ok ? "ALL LAYER GRADIENT CHECKS PASSED!" : "SOME CHECKS FAILED!") << "\n";
+    // 6. YoloLoss (object cells for both classes + background cells, well-separated box IoUs)
+    {
+        const yolo::YoloConfig cfg{64, 2, 2, 2};
+        const yolo::YoloLoss criterion(cfg);
+        Tensor pred = make_random_tensor(2, cfg.out_channels(), cfg.grid_size, cfg.grid_size, 401);
+        Tensor target(2, 5 + cfg.num_classes, cfg.grid_size, cfg.grid_size);
+
+        // Cell (0, 0, 1) -> class 0 (helmet), bias box 0 near GT so best_b stays stable
+        target.at(0, 0, 0, 1) = 0.45f; target.at(0, 1, 0, 1) = 0.55f;
+        target.at(0, 2, 0, 1) = 0.30f; target.at(0, 3, 0, 1) = 0.40f;
+        target.at(0, 4, 0, 1) = 1.0f;  target.at(0, 5, 0, 1) = 1.0f;
+        pred.at(0, 0, 0, 1) = -0.2f; pred.at(0, 1, 0, 1) = 0.2f;
+        pred.at(0, 2, 0, 1) = -0.8f; pred.at(0, 3, 0, 1) = -0.4f;
+        pred.at(0, 5, 0, 1) = 2.5f;  pred.at(0, 6, 0, 1) = -2.5f;
+        pred.at(0, 7, 0, 1) = -3.0f; pred.at(0, 8, 0, 1) = -3.0f;
+
+        // Cell (1, 1, 0) -> class 1 (no-helmet), bias box 1 near GT
+        target.at(1, 0, 1, 0) = 0.60f; target.at(1, 1, 1, 0) = 0.35f;
+        target.at(1, 2, 1, 0) = 0.25f; target.at(1, 3, 1, 0) = 0.35f;
+        target.at(1, 4, 1, 0) = 1.0f;  target.at(1, 6, 1, 0) = 1.0f;
+        pred.at(1, 0, 1, 0) = -2.5f; pred.at(1, 1, 1, 0) = 2.5f;
+        pred.at(1, 2, 1, 0) = -3.0f; pred.at(1, 3, 1, 0) = -3.0f;
+        pred.at(1, 5, 1, 0) = 0.4f;  pred.at(1, 6, 1, 0) = -0.6f;
+        pred.at(1, 7, 1, 0) = -1.1f; pred.at(1, 8, 1, 0) = -0.6f;
+
+        criterion.forward_and_backward(pred, target);
+        const std::vector<float> ana_grad = pred.grad;
+
+        auto eval_loss = [&]() {
+            Tensor tmp = pred;
+            return static_cast<double>(criterion.forward_and_backward(tmp, target).total);
+        };
+        const std::vector<float> num_grad = numerical_grad(pred, eval_loss, 5e-3f);
+        const float err = max_rel_error(ana_grad, num_grad);
+        const bool passed = err < 1e-2f;
+        all_ok &= passed;
+        std::cout << std::left << std::setw(42) << "YoloLoss(S=2, B=2, C=2)"
+                  << " | pred_err=" << std::scientific << std::setprecision(2) << err
+                  << " -> " << (passed ? "PASS" : "FAIL") << "\n";
+    }
+
+    std::cout << "\nSummary: " << (all_ok ? "ALL GRADIENT CHECKS PASSED!" : "SOME CHECKS FAILED!") << "\n";
     return all_ok ? 0 : 1;
 }
