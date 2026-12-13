@@ -26,7 +26,7 @@ LR="${LR:-1e-3}"
 MIN_LR="${MIN_LR:-1e-5}"
 WEIGHT_DECAY="${WEIGHT_DECAY:-5e-4}"
 SEED="${SEED:-0}"
-THREADS="${THREADS:-0}"
+THREADS="${THREADS:-12}"
 RESUME="${RESUME:-}"
 
 if [[ ! -f "$DATA_DIR/data.yaml" ]]; then
