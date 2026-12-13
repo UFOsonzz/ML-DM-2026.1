@@ -10,6 +10,7 @@
 #endif
 
 #include "tensor.hpp"
+#include "thread_pool.hpp"
 
 namespace yolo {
 
@@ -111,7 +112,9 @@ public:
         const int out_w = (input.w + 2 * padding_ - kernel_size_) / stride_ + 1;
         assert(out_h > 0 && out_w > 0);
 
-        cached_input_ = input;
+        cached_n_ = input.n;
+        cached_h_ = input.h;
+        cached_w_ = input.w;
         Tensor out(input.n, out_c_, out_h, out_w);
 
         const int k_col = in_c_ * kernel_size_ * kernel_size_;
@@ -121,7 +124,7 @@ public:
         const std::size_t out_img_stride = static_cast<std::size_t>(out_c_) * n_col;
         cached_col_.resize(static_cast<std::size_t>(input.n) * col_img_stride);
 
-        for (int ni = 0; ni < input.n; ++ni) {
+        parallel_for(input.n, [&](int ni) {
             const float* in_ptr = input.data.data() + static_cast<std::size_t>(ni) * in_img_stride;
             float* col_ptr = cached_col_.data() + static_cast<std::size_t>(ni) * col_img_stride;
             float* out_ptr = out.data.data() + static_cast<std::size_t>(ni) * out_img_stride;
@@ -140,26 +143,25 @@ public:
                     }
                 }
             }
-        }
+        });
 
         return out;
     }
 
     Tensor backward(const Tensor& grad_output) override {
-        assert(grad_output.n == cached_input_.n);
+        assert(grad_output.n == cached_n_);
         assert(grad_output.c == out_c_);
         const int out_h = grad_output.h;
         const int out_w = grad_output.w;
         const int k_col = in_c_ * kernel_size_ * kernel_size_;
         const int n_col = out_h * out_w;
-        const std::size_t in_img_stride = static_cast<std::size_t>(in_c_) * cached_input_.h * cached_input_.w;
+        const std::size_t in_img_stride = static_cast<std::size_t>(in_c_) * cached_h_ * cached_w_;
         const std::size_t col_img_stride = static_cast<std::size_t>(k_col) * n_col;
         const std::size_t out_img_stride = static_cast<std::size_t>(out_c_) * n_col;
 
-        Tensor grad_input(cached_input_.n, in_c_, cached_input_.h, cached_input_.w);
-        std::vector<float> grad_col(col_img_stride, 0.0f);
+        Tensor grad_input(cached_n_, in_c_, cached_h_, cached_w_);
 
-        for (int ni = 0; ni < cached_input_.n; ++ni) {
+        auto process_image = [&](int ni, float* dw_ptr, float* db_ptr, float* grad_col_ptr) {
             const float* dy_ptr = grad_output.data.data() + static_cast<std::size_t>(ni) * out_img_stride;
             const float* col_ptr = cached_col_.data() + static_cast<std::size_t>(ni) * col_img_stride;
             float* dx_ptr = grad_input.data.data() + static_cast<std::size_t>(ni) * in_img_stride;
@@ -171,20 +173,57 @@ public:
                     for (int s = 0; s < n_col; ++s) {
                         sum += row_ptr[s];
                     }
-                    bias.grad[oc] += sum;
+                    db_ptr[oc] += sum;
                 }
             }
 
             sgemm(false, true, out_c_, k_col, n_col,
                   1.0f, dy_ptr, n_col, col_ptr, n_col,
-                  1.0f, weight.grad.data(), k_col);
+                  1.0f, dw_ptr, k_col);
 
             sgemm(true, false, k_col, n_col, out_c_,
                   1.0f, weight.data.data(), k_col, dy_ptr, n_col,
-                  0.0f, grad_col.data(), n_col);
+                  0.0f, grad_col_ptr, n_col);
 
-            col2im(grad_col.data(), in_c_, cached_input_.h, cached_input_.w,
+            col2im(grad_col_ptr, in_c_, cached_h_, cached_w_,
                    kernel_size_, stride_, padding_, dx_ptr);
+        };
+
+        const int max_chunks = std::max(1, std::min(cached_n_, get_num_threads()));
+        if (max_chunks == 1) {
+            std::vector<float> grad_col(col_img_stride, 0.0f);
+            float* db_ptr = use_bias_ ? bias.grad.data() : nullptr;
+            for (int ni = 0; ni < cached_n_; ++ni) {
+                process_image(ni, weight.grad.data(), db_ptr, grad_col.data());
+            }
+        } else {
+            std::vector<std::vector<float>> chunk_dw(
+                static_cast<std::size_t>(max_chunks), std::vector<float>(weight.size(), 0.0f));
+            std::vector<std::vector<float>> chunk_db(
+                static_cast<std::size_t>(max_chunks),
+                std::vector<float>(use_bias_ ? static_cast<std::size_t>(out_c_) : 0, 0.0f));
+
+            parallel_for_chunks(cached_n_, [&](int cid, int begin, int end) {
+                std::vector<float> grad_col(col_img_stride, 0.0f);
+                float* dw_ptr = chunk_dw[cid].data();
+                float* db_ptr = use_bias_ ? chunk_db[cid].data() : nullptr;
+                for (int ni = begin; ni < end; ++ni) {
+                    process_image(ni, dw_ptr, db_ptr, grad_col.data());
+                }
+            });
+
+            const std::size_t w_size = weight.size();
+            for (int cid = 0; cid < max_chunks; ++cid) {
+                const float* dw = chunk_dw[cid].data();
+                for (std::size_t i = 0; i < w_size; ++i) {
+                    weight.grad[i] += dw[i];
+                }
+                if (use_bias_) {
+                    for (int oc = 0; oc < out_c_; ++oc) {
+                        bias.grad[oc] += chunk_db[cid][oc];
+                    }
+                }
+            }
         }
 
         return grad_input;
@@ -264,7 +303,9 @@ private:
     int stride_ = 1;
     int padding_ = 0;
     bool use_bias_ = true;
-    Tensor cached_input_;
+    int cached_n_ = 0;
+    int cached_h_ = 0;
+    int cached_w_ = 0;
     std::vector<float> cached_col_;
 };
 
@@ -289,29 +330,29 @@ public:
         const int spatial = input.h * input.w;
         const float m = static_cast<float>(input.n * spatial);
         assert(m > 0.0f);
+        const std::size_t img_stride = static_cast<std::size_t>(num_features_) * spatial;
 
         if (is_train_) {
             cached_x_hat_ = Tensor(input.n, input.c, input.h, input.w);
             cached_inv_std_.assign(static_cast<std::size_t>(num_features_), 0.0f);
 
-            for (int ci = 0; ci < num_features_; ++ci) {
+            parallel_for(num_features_, [&](int ci) {
+                const std::size_t ch_offset = static_cast<std::size_t>(ci) * spatial;
                 float sum = 0.0f;
                 for (int ni = 0; ni < input.n; ++ni) {
-                    for (int hi = 0; hi < input.h; ++hi) {
-                        for (int wi = 0; wi < input.w; ++wi) {
-                            sum += input.at(ni, ci, hi, wi);
-                        }
+                    const float* x_ptr = input.data.data() + static_cast<std::size_t>(ni) * img_stride + ch_offset;
+                    for (int s = 0; s < spatial; ++s) {
+                        sum += x_ptr[s];
                     }
                 }
                 const float mean = sum / m;
 
                 float var_sum = 0.0f;
                 for (int ni = 0; ni < input.n; ++ni) {
-                    for (int hi = 0; hi < input.h; ++hi) {
-                        for (int wi = 0; wi < input.w; ++wi) {
-                            const float diff = input.at(ni, ci, hi, wi) - mean;
-                            var_sum += diff * diff;
-                        }
+                    const float* x_ptr = input.data.data() + static_cast<std::size_t>(ni) * img_stride + ch_offset;
+                    for (int s = 0; s < spatial; ++s) {
+                        const float diff = x_ptr[s] - mean;
+                        var_sum += diff * diff;
                     }
                 }
                 const float var = var_sum / m;
@@ -324,31 +365,33 @@ public:
                 const float g = gamma.data[ci];
                 const float b = beta.data[ci];
                 for (int ni = 0; ni < input.n; ++ni) {
-                    for (int hi = 0; hi < input.h; ++hi) {
-                        for (int wi = 0; wi < input.w; ++wi) {
-                            const std::size_t idx = input.index(ni, ci, hi, wi);
-                            const float x_hat = (input.data[idx] - mean) * inv_std;
-                            cached_x_hat_.data[idx] = x_hat;
-                            out.data[idx] = g * x_hat + b;
-                        }
+                    const std::size_t off = static_cast<std::size_t>(ni) * img_stride + ch_offset;
+                    const float* x_ptr = input.data.data() + off;
+                    float* xh_ptr = cached_x_hat_.data.data() + off;
+                    float* y_ptr = out.data.data() + off;
+                    for (int s = 0; s < spatial; ++s) {
+                        const float x_hat = (x_ptr[s] - mean) * inv_std;
+                        xh_ptr[s] = x_hat;
+                        y_ptr[s] = g * x_hat + b;
                     }
                 }
-            }
+            });
         } else {
-            for (int ci = 0; ci < num_features_; ++ci) {
+            parallel_for(num_features_, [&](int ci) {
+                const std::size_t ch_offset = static_cast<std::size_t>(ci) * spatial;
                 const float mean = running_mean.data[ci];
                 const float inv_std = 1.0f / std::sqrt(running_var.data[ci] + eps_);
                 const float g = gamma.data[ci];
                 const float b = beta.data[ci];
                 for (int ni = 0; ni < input.n; ++ni) {
-                    for (int hi = 0; hi < input.h; ++hi) {
-                        for (int wi = 0; wi < input.w; ++wi) {
-                            const std::size_t idx = input.index(ni, ci, hi, wi);
-                            out.data[idx] = g * ((input.data[idx] - mean) * inv_std) + b;
-                        }
+                    const std::size_t off = static_cast<std::size_t>(ni) * img_stride + ch_offset;
+                    const float* x_ptr = input.data.data() + off;
+                    float* y_ptr = out.data.data() + off;
+                    for (int s = 0; s < spatial; ++s) {
+                        y_ptr[s] = g * ((x_ptr[s] - mean) * inv_std) + b;
                     }
                 }
-            }
+            });
         }
 
         return out;
@@ -361,19 +404,22 @@ public:
         assert(grad_output.w == cached_x_hat_.w);
 
         Tensor grad_input(grad_output.n, grad_output.c, grad_output.h, grad_output.w);
-        const float m = static_cast<float>(grad_output.n * grad_output.h * grad_output.w);
+        const int spatial = grad_output.h * grad_output.w;
+        const float m = static_cast<float>(grad_output.n * spatial);
+        const std::size_t img_stride = static_cast<std::size_t>(num_features_) * spatial;
 
-        for (int ci = 0; ci < num_features_; ++ci) {
+        parallel_for(num_features_, [&](int ci) {
+            const std::size_t ch_offset = static_cast<std::size_t>(ci) * spatial;
             float dbeta = 0.0f;
             float dgamma = 0.0f;
             for (int ni = 0; ni < grad_output.n; ++ni) {
-                for (int hi = 0; hi < grad_output.h; ++hi) {
-                    for (int wi = 0; wi < grad_output.w; ++wi) {
-                        const std::size_t idx = grad_output.index(ni, ci, hi, wi);
-                        const float dy = grad_output.data[idx];
-                        dbeta += dy;
-                        dgamma += dy * cached_x_hat_.data[idx];
-                    }
+                const std::size_t off = static_cast<std::size_t>(ni) * img_stride + ch_offset;
+                const float* dy_ptr = grad_output.data.data() + off;
+                const float* xh_ptr = cached_x_hat_.data.data() + off;
+                for (int s = 0; s < spatial; ++s) {
+                    const float dy = dy_ptr[s];
+                    dbeta += dy;
+                    dgamma += dy * xh_ptr[s];
                 }
             }
 
@@ -382,16 +428,15 @@ public:
 
             const float scale = (gamma.data[ci] * cached_inv_std_[ci]) / m;
             for (int ni = 0; ni < grad_output.n; ++ni) {
-                for (int hi = 0; hi < grad_output.h; ++hi) {
-                    for (int wi = 0; wi < grad_output.w; ++wi) {
-                        const std::size_t idx = grad_output.index(ni, ci, hi, wi);
-                        const float dy = grad_output.data[idx];
-                        const float x_hat = cached_x_hat_.data[idx];
-                        grad_input.data[idx] = scale * (m * dy - dbeta - x_hat * dgamma);
-                    }
+                const std::size_t off = static_cast<std::size_t>(ni) * img_stride + ch_offset;
+                const float* dy_ptr = grad_output.data.data() + off;
+                const float* xh_ptr = cached_x_hat_.data.data() + off;
+                float* dx_ptr = grad_input.data.data() + off;
+                for (int s = 0; s < spatial; ++s) {
+                    dx_ptr[s] = scale * (m * dy_ptr[s] - dbeta - xh_ptr[s] * dgamma);
                 }
             }
-        }
+        });
 
         return grad_input;
     }
@@ -426,9 +471,18 @@ public:
     Tensor forward(const Tensor& input) override {
         Tensor out(input.n, input.c, input.h, input.w);
         cached_input_ = input;
+        const int total = static_cast<int>(out.data.size());
 
-        for (std::size_t i = 0; i < out.data.size(); ++i) {
-            out.data[i] = (input.data[i] > 0.0f) ? input.data[i] : alpha_ * input.data[i];
+        if (total < 8192) {
+            for (int i = 0; i < total; ++i) {
+                out.data[i] = (input.data[i] > 0.0f) ? input.data[i] : alpha_ * input.data[i];
+            }
+        } else {
+            parallel_for_chunks(total, [&](int /*cid*/, int begin, int end) {
+                for (int i = begin; i < end; ++i) {
+                    out.data[i] = (input.data[i] > 0.0f) ? input.data[i] : alpha_ * input.data[i];
+                }
+            });
         }
         return out;
     }
@@ -436,11 +490,22 @@ public:
     Tensor backward(const Tensor& grad_output) override {
         Tensor grad_input(cached_input_.n, cached_input_.c, cached_input_.h, cached_input_.w);
         assert(grad_input.data.size() == grad_output.data.size());
+        const int total = static_cast<int>(grad_input.size());
 
-        for (std::size_t i = 0; i < grad_input.size(); ++i) {
-            grad_input.data[i] = (cached_input_.data[i] > 0.0f)
-                ? grad_output.data[i]
-                : alpha_ * grad_output.data[i];
+        if (total < 8192) {
+            for (int i = 0; i < total; ++i) {
+                grad_input.data[i] = (cached_input_.data[i] > 0.0f)
+                    ? grad_output.data[i]
+                    : alpha_ * grad_output.data[i];
+            }
+        } else {
+            parallel_for_chunks(total, [&](int /*cid*/, int begin, int end) {
+                for (int i = begin; i < end; ++i) {
+                    grad_input.data[i] = (cached_input_.data[i] > 0.0f)
+                        ? grad_output.data[i]
+                        : alpha_ * grad_output.data[i];
+                }
+            });
         }
         return grad_input;
     }
@@ -466,36 +531,50 @@ public:
         Tensor out(input.n, input.c, out_h, out_w);
         argmax_indices_.resize(out.size());
 
-        for (int ni = 0; ni < input.n; ++ni) {
-            for (int ci = 0; ci < input.c; ++ci) {
-                for (int oh = 0; oh < out.h; ++oh) {
-                    for (int ow = 0; ow < out.w; ++ow) {
-                        float best_val = -std::numeric_limits<float>::infinity();
-                        int best_idx = 0;
-                        for (int kh = 0; kh < kernel_size_; ++kh) {
-                            for (int kw = 0; kw < kernel_size_; ++kw) {
-                                const std::size_t in_idx = input.index(ni, ci, oh * stride_ + kh, ow * stride_ + kw);
-                                if (input.data[in_idx] > best_val) {
-                                    best_val = input.data[in_idx];
-                                    best_idx = static_cast<int>(in_idx);
-                                }
+        const int in_plane = input.h * input.w;
+        const int out_plane = out_h * out_w;
+        const int total_planes = input.n * input.c;
+
+        parallel_for(total_planes, [&](int plane_idx) {
+            const int in_base = plane_idx * in_plane;
+            const int out_base = plane_idx * out_plane;
+            const float* in_ptr = input.data.data() + in_base;
+            float* out_ptr = out.data.data() + out_base;
+            int* arg_ptr = argmax_indices_.data() + out_base;
+
+            for (int oh = 0; oh < out_h; ++oh) {
+                for (int ow = 0; ow < out_w; ++ow) {
+                    float best_val = -std::numeric_limits<float>::infinity();
+                    int best_idx = 0;
+                    for (int kh = 0; kh < kernel_size_; ++kh) {
+                        const int ih = oh * stride_ + kh;
+                        for (int kw = 0; kw < kernel_size_; ++kw) {
+                            const int local_idx = ih * input.w + (ow * stride_ + kw);
+                            if (in_ptr[local_idx] > best_val) {
+                                best_val = in_ptr[local_idx];
+                                best_idx = in_base + local_idx;
                             }
                         }
-                        const std::size_t out_idx = out.index(ni, ci, oh, ow);
-                        out.data[out_idx] = best_val;
-                        argmax_indices_[out_idx] = best_idx;
                     }
+                    const int out_local = oh * out_w + ow;
+                    out_ptr[out_local] = best_val;
+                    arg_ptr[out_local] = best_idx;
                 }
             }
-        }
+        });
         return out;
     }
 
     Tensor backward(const Tensor& grad_output) override {
         Tensor grad_input(grad_output.n, grad_output.c, cached_in_h_, cached_in_w_);
-        for (std::size_t i = 0; i < grad_output.size(); ++i) {
-            grad_input.data[argmax_indices_[i]] += grad_output.data[i];
-        }
+        const std::size_t out_img_stride = static_cast<std::size_t>(grad_output.c) * grad_output.h * grad_output.w;
+        parallel_for(grad_output.n, [&](int ni) {
+            const std::size_t begin = static_cast<std::size_t>(ni) * out_img_stride;
+            const std::size_t end = begin + out_img_stride;
+            for (std::size_t i = begin; i < end; ++i) {
+                grad_input.data[argmax_indices_[i]] += grad_output.data[i];
+            }
+        });
         return grad_input;
     }
 

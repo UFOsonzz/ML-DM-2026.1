@@ -23,6 +23,7 @@ struct EvalArgs {
     float conf = 0.05f;
     float iou = 0.45f;
     int limit = 0;
+    int threads = 0;
 };
 
 EvalArgs parse_args(int argc, char** argv) {
@@ -43,9 +44,10 @@ EvalArgs parse_args(int argc, char** argv) {
         else if (flag == "--conf") args.conf = std::stof(next_val(flag));
         else if (flag == "--iou") args.iou = std::stof(next_val(flag));
         else if (flag == "--limit") args.limit = std::stoi(next_val(flag));
+        else if (flag == "--threads") args.threads = std::stoi(next_val(flag));
         else if (flag == "--help" || flag == "-h") {
             std::cout << "Usage: eval [--weights FILE] [--data DIR] [--split SPLIT] "
-                      << "[--batch N] [--conf F] [--iou F] [--limit N]\n";
+                      << "[--batch N] [--conf F] [--iou F] [--limit N] [--threads N]\n";
             std::exit(0);
         } else {
             std::cerr << "Unknown argument: " << flag << "\n";
@@ -59,6 +61,9 @@ EvalArgs parse_args(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     const EvalArgs args = parse_args(argc, argv);
+    if (args.threads > 0) {
+        set_num_threads(args.threads);
+    }
     YoloConfig cfg;
     if (!TinyYOLO::peek_config(args.weights, cfg)) {
         std::cerr << "Failed to read checkpoint header from: " << args.weights << "\n";

@@ -35,6 +35,7 @@ struct TrainArgs {
     std::string resume;
     int overfit = 0;
     unsigned int seed = 42;
+    int threads = 0;
     bool no_aug = false;
 };
 
@@ -61,11 +62,12 @@ TrainArgs parse_args(int argc, char** argv) {
         else if (flag == "--resume") args.resume = next_val(flag);
         else if (flag == "--overfit") args.overfit = std::stoi(next_val(flag));
         else if (flag == "--seed") args.seed = static_cast<unsigned int>(std::stoul(next_val(flag)));
+        else if (flag == "--threads") args.threads = std::stoi(next_val(flag));
         else if (flag == "--no-aug") args.no_aug = true;
         else if (flag == "--help" || flag == "-h") {
             std::cout << "Usage: train [--data DIR] [--epochs N] [--batch N] [--imgsz N] [--patience N] "
                       << "[--lr F] [--min-lr F] [--weight-decay F] [--out DIR] [--resume FILE] "
-                      << "[--overfit N] [--seed N] [--no-aug]\n";
+                      << "[--overfit N] [--seed N] [--threads N] [--no-aug]\n";
             std::exit(0);
         } else {
             std::cerr << "Unknown argument: " << flag << "\n";
@@ -113,6 +115,9 @@ EvalResult evaluate_split(TinyYOLO& model, const YoloLoss& criterion, const Helm
 
 int main(int argc, char** argv) {
     const TrainArgs args = parse_args(argc, argv);
+    if (args.threads > 0) {
+        set_num_threads(args.threads);
+    }
     if (args.imgsz < 32 || args.imgsz % 32 != 0) {
         std::cerr << "Invalid --imgsz " << args.imgsz << ": must be a multiple of 32 (>= 32).\n";
         return 1;
@@ -172,6 +177,7 @@ int main(int argc, char** argv) {
               << " | patience=" << args.patience
               << " | lr=" << args.lr << "->" << args.min_lr
               << " | weight_decay=" << args.weight_decay
+              << " | threads=" << get_num_threads()
               << " | aug=" << (use_aug ? "on" : "off") << "\n" << std::flush;
 
     YoloLoss criterion(cfg);

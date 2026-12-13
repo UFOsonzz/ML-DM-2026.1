@@ -26,6 +26,7 @@ LR="${LR:-1e-3}"
 MIN_LR="${MIN_LR:-1e-5}"
 WEIGHT_DECAY="${WEIGHT_DECAY:-5e-4}"
 SEED="${SEED:-0}"
+THREADS="${THREADS:-0}"
 RESUME="${RESUME:-}"
 
 if [[ ! -f "$DATA_DIR/data.yaml" ]]; then
@@ -54,15 +55,22 @@ TRAIN_ARGS=(
     --seed "$SEED"
     --out "$OUT_DIR"
 )
+if [[ "$THREADS" -gt 0 ]]; then
+    TRAIN_ARGS+=(--threads "$THREADS")
+fi
 if [[ -n "$RESUME" ]]; then
     TRAIN_ARGS+=(--resume "$RESUME")
 fi
 
-echo "=== [3/5] Training Tiny-YOLO (epochs=$EPOCHS, batch=$BATCH, imgsz=$IMGSZ, patience=$PATIENCE, wd=$WEIGHT_DECAY, seed=$SEED) ==="
+echo "=== [3/5] Training Tiny-YOLO (epochs=$EPOCHS, batch=$BATCH, imgsz=$IMGSZ, patience=$PATIENCE, wd=$WEIGHT_DECAY, seed=$SEED, threads=${THREADS:-auto}) ==="
 "$BUILD_DIR/train" "${TRAIN_ARGS[@]}" | tee "$OUT_DIR/train.log"
 
 echo "=== [4/5] Evaluating Best Checkpoint on Test Split ==="
-"$BUILD_DIR/eval" --weights "$OUT_DIR/best.bin" --data "$DATA_DIR" --split test --batch "$BATCH" | tee "$OUT_DIR/eval_test.log"
+EVAL_ARGS=(--weights "$OUT_DIR/best.bin" --data "$DATA_DIR" --split test --batch "$BATCH")
+if [[ "$THREADS" -gt 0 ]]; then
+    EVAL_ARGS+=(--threads "$THREADS")
+fi
+"$BUILD_DIR/eval" "${EVAL_ARGS[@]}" | tee "$OUT_DIR/eval_test.log"
 
 echo "=== [5/5] Generating Sample Test Predictions ==="
 "$BUILD_DIR/predict" --weights "$OUT_DIR/best.bin" --source "$DATA_DIR/images/test" --out "$OUT_DIR/predictions" --limit 20

@@ -24,8 +24,9 @@ add_library(yolo_core INTERFACE)
 target_include_directories(yolo_core INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
+find_package(Threads REQUIRED)
 target_compile_options(yolo_core INTERFACE -Wall -Wextra)
-target_link_libraries(yolo_core INTERFACE yolo_stb)
+target_link_libraries(yolo_core INTERFACE yolo_stb Threads::Threads)
 
 if(APPLE)
     find_library(ACCELERATE_FRAMEWORK Accelerate REQUIRED)

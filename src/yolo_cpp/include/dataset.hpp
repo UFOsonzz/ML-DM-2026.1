@@ -15,6 +15,7 @@
 #include "model.hpp"
 #include "stb_image.h"
 #include "tensor.hpp"
+#include "thread_pool.hpp"
 
 namespace yolo {
 
@@ -179,24 +180,32 @@ public:
         std::uniform_real_distribution<float> uni01(0.0f, 1.0f);
         std::uniform_real_distribution<float> bright_dist(0.85f, 1.15f);
 
-        const std::size_t img_stride = static_cast<std::size_t>(3) * img_size * img_size;
-        std::vector<float> best_area(static_cast<std::size_t>(S) * S, 0.0f);
+        // Pre-sample augmentation params sequentially for exact determinism across thread counts.
+        std::vector<bool> flip_flags(static_cast<std::size_t>(batch_n), false);
+        std::vector<float> brightness_vals(static_cast<std::size_t>(batch_n), 1.0f);
+        if (augment) {
+            for (int ni = 0; ni < batch_n; ++ni) {
+                flip_flags[ni] = (uni01(gen) < 0.5f);
+                brightness_vals[ni] = bright_dist(gen);
+            }
+        }
 
-        for (int ni = 0; ni < batch_n; ++ni) {
+        const std::size_t img_stride = static_cast<std::size_t>(3) * img_size * img_size;
+        parallel_for(batch_n, [&](int ni) {
             const int sample_idx = indices[ni];
             assert(sample_idx >= 0 && static_cast<std::size_t>(sample_idx) < samples_.size());
             const Sample& sample = samples_[sample_idx];
 
-            const bool flip_h = augment && (uni01(gen) < 0.5f);
-            const float brightness = augment ? bright_dist(gen) : 1.0f;
+            const bool flip_h = flip_flags[ni];
+            const float brightness = brightness_vals[ni];
 
             float* dst_ptr = x_batch.data.data() + static_cast<std::size_t>(ni) * img_stride;
             if (!load_image_nchw(sample.image_path, img_size, dst_ptr, flip_h, brightness)) {
                 assert(false && "Failed to load image");
-                continue;
+                return;
             }
 
-            std::fill(best_area.begin(), best_area.end(), 0.0f);
+            std::vector<float> best_area(static_cast<std::size_t>(S) * S, 0.0f);
             for (const GroundTruthBox& raw_box : sample.boxes) {
                 const float cx = flip_h ? (1.0f - raw_box.cx) : raw_box.cx;
                 const float cy = raw_box.cy;
@@ -224,7 +233,7 @@ public:
                     y_batch.at(ni, 5 + k, row, col) = (k == raw_box.cls) ? 1.0f : 0.0f;
                 }
             }
-        }
+        });
     }
 
 private:
