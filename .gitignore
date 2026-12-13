@@ -8,3 +8,6 @@ Thumbs.db
 .vscode
 docs/
 weights/pretrained/
+image/
+src/yolo_cpp/build/
+src/yolo_cpp/.cache/
