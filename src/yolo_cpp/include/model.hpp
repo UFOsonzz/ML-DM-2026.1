@@ -120,21 +120,19 @@ public:
         return ofs.good();
     }
 
+    static bool peek_config(const std::string& path, YoloConfig& out_cfg) {
+        std::ifstream ifs(path, std::ios::binary);
+        return ifs.is_open() && read_header(ifs, out_cfg);
+    }
+
     bool load(const std::string& path) {
         std::ifstream ifs(path, std::ios::binary);
         if (!ifs.is_open()) {
             return false;
         }
 
-        std::uint32_t magic = 0;
         YoloConfig file_cfg;
-        ifs.read(reinterpret_cast<char*>(&magic), sizeof(magic));
-        ifs.read(reinterpret_cast<char*>(&file_cfg.img_size), sizeof(file_cfg.img_size));
-        ifs.read(reinterpret_cast<char*>(&file_cfg.grid_size), sizeof(file_cfg.grid_size));
-        ifs.read(reinterpret_cast<char*>(&file_cfg.num_boxes), sizeof(file_cfg.num_boxes));
-        ifs.read(reinterpret_cast<char*>(&file_cfg.num_classes), sizeof(file_cfg.num_classes));
-
-        if (!ifs.good() || magic != kCheckpointMagic ||
+        if (!read_header(ifs, file_cfg) ||
             file_cfg.img_size != cfg_.img_size || file_cfg.grid_size != cfg_.grid_size ||
             file_cfg.num_boxes != cfg_.num_boxes || file_cfg.num_classes != cfg_.num_classes) {
             return false;
@@ -159,6 +157,21 @@ public:
 
 private:
     static constexpr std::uint32_t kCheckpointMagic = 0x594F4C4Fu;  // "YOLO"
+
+    static bool read_header(std::ifstream& ifs, YoloConfig& out_cfg) {
+        std::uint32_t magic = 0;
+        YoloConfig file_cfg;
+        ifs.read(reinterpret_cast<char*>(&magic), sizeof(magic));
+        ifs.read(reinterpret_cast<char*>(&file_cfg.img_size), sizeof(file_cfg.img_size));
+        ifs.read(reinterpret_cast<char*>(&file_cfg.grid_size), sizeof(file_cfg.grid_size));
+        ifs.read(reinterpret_cast<char*>(&file_cfg.num_boxes), sizeof(file_cfg.num_boxes));
+        ifs.read(reinterpret_cast<char*>(&file_cfg.num_classes), sizeof(file_cfg.num_classes));
+        if (!ifs.good() || magic != kCheckpointMagic) {
+            return false;
+        }
+        out_cfg = file_cfg;
+        return true;
+    }
 
     void add_conv_block(int in_c, int out_c, bool with_pool, unsigned int seed) {
         layers_.push_back(std::make_unique<Conv2d>(in_c, out_c, 3, 1, 1, false, seed));
