@@ -1,0 +1,41 @@
+{
+  "schema": 5,
+  "enhanced": true,
+  "feature_schema": "ENHANCED_FEATURES_V1_spatial_hog_hsv_uniform_lbp",
+  "max_detections": 3,
+  "proposal_side": 640,
+  "head": {
+    "global_id": "global_s2_c2",
+    "small_id": "small_s2_c0",
+    "small_enabled": true,
+    "hires": false,
+    "global_threshold": 0.8350598812103271,
+    "small_threshold": 0.8413064479827881,
+    "context_penalty": 0,
+    "bike_id": "bike_s2_c2",
+    "bike_threshold": 0.19804587960243225
+  },
+  "classifier": {
+    "id": "helmet_lbp_s0_c2",
+    "kind": "lbp",
+    "C": 10.0,
+    "threshold": -0.4579622745513916,
+    "detection_macro_f1": 0.1257469047410308,
+    "map50": 0.04476654788891633,
+    "oracle": {
+      "accuracy": 0.8010057471264368,
+      "balanced_accuracy": 0.6638933982683983,
+      "macro_f1": 0.684013587323961,
+      "samples": 1392,
+      "tp": 981,
+      "tn": 134,
+      "fp": 202,
+      "fn": 75,
+      "threshold": -0.4579622745513916
+    }
+  },
+  "validation_head_f1": 0.14592998734711093,
+  "dataset_sha256": "6913626f37866ac353f4474eb62a74e74977342044a2235296bdb7681241f09a",
+  "binary_sha256": "dcd42d3c127cd71caffe928ae0ff37506f7085b7b7669d39dfb596b13f40e5f2",
+  "scene_split_verified": false
+}

@@ -1,0 +1,10 @@
+{
+  "config_sha256": "2f097c7e1c13ec57db44ca32976d4ec7fa1d2f68d0e086703e88a9a9d4608d54",
+  "deployment_bank_sha256": "b4d1631a8ff3379606fd8d069c7300ed68efa0650892794ebf3dd64f4f68ee65",
+  "selected_model_sha256": {
+    "helmet_lbp_s0_c2": "16b7d00c01ef53910891a1d0689eabbdd2e72078b10cfd86c4ed42688b6877ae",
+    "global_s2_c2": "5a3f98383859cb7df2dfa13ec8104d3005dce2c31df85fda1f8250a622d9ccd2",
+    "small_s2_c0": "e4f4b3cfaa11fa35bad6b79425283aeb80c386a2ac8123201676f3945ff6a796"
+  },
+  "selection_scope": "880 validation images only; no test metrics used"
+}

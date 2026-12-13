@@ -1,19 +1,9 @@
-#include "support/test_random.hpp"
-#include "include/image.hpp"
-#include "support/test_generate_image.cpp"
-#include <print>
+#include "image.hpp"
 #include <iostream>
-
-int32_t main() {
-    std::size_t test_num;
-    std::cin >> test_num;
-    for (std::size_t test_id : std::views::iota(1uz, test_num + 1)) {
-        image::RGBImage<64, 64> random_image = image_generator::generate<64, 64>();
-        image::RGBImage<128, 128> resized_image = image::resize<128, 128, 64, 64>(random_image);
-        std::print(stderr, "------ test number {} ------\n", test_id);
-        std::print("before:\n");
-        image::print_image<64, 64>(random_image);
-        std::print("after:\n");
-        image::print_image<128, 128>(resized_image);
-    }
+int main() {
+    image::RGBImage<3,5> im{};
+    for(int y=0;y<3;++y) for(int x=0;x<5;++x) im[y][x]={static_cast<unsigned char>(y*5+x),0,0};
+    auto resized=image::resize<7,11>(im);
+    for(int y=0;y<7;++y) for(int x=0;x<11;++x) if(resized[y][x]!=im[y*3/7][x*5/11]) return 1;
+    std::cout<<"Non-square nearest-neighbor resize passed\n";
 }

@@ -1,20 +1,10 @@
-#include "include/HOG.hpp"
-#include "support/test_generate_image.cpp"
+#include "HOG.hpp"
 #include <iostream>
-#include <print>
-
-int32_t main() {
-    std::size_t test_num;
-    std::cin >> test_num;
-    HOG& test_hog = HOG::get_instance();
-    for (std::size_t test_num : std::views::iota(1uz, test_num + 1)) {
-        std::println(stderr, "------------test number {}:-------------", test_num);
-        image::RGBImage<128, 128> src_image = image_generator::generate<128, 128>();
-        std::println(stderr, "--------source RGB image--------");
-        image::print_image(src_image);
-        std::println(stderr, "--------converted hog vector-------");
-        auto hog_vec = test_hog.run_hog<128, 128, 9>(src_image);
-        std::println(stderr, "{}", hog_vec);
-        std::println(stderr, "-----------END TEST {}----------", test_num);
-    }
+int main() {
+    image::RGBImage<128,128> im{};
+    for(int y=0;y<128;++y) for(int x=0;x<128;++x) im[y][x]={static_cast<unsigned char>(x),0,0};
+    auto feature=HOG::get_instance().run_hog<128,128,9>(im);
+    static_assert(feature.size()==8100);
+    for(float value:feature) if(!std::isfinite(value) || value<0) return 1;
+    std::cout<<"128x128 HOG compatibility passed\n";
 }

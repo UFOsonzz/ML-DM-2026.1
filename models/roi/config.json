@@ -1,0 +1,20 @@
+{
+  "schema": 4,
+  "roi": true,
+  "proposal_side": 320,
+  "max_detections": 3,
+  "nms_iou": 0.3,
+  "unknown_margin": 0.15,
+  "modes": {
+    "plain": {
+      "head_threshold": 0.7716823220252991
+    }
+  },
+  "head_c": 0.1,
+  "head_candidate": "head_mined.svm",
+  "validation_head_f1": 0.12860125260960334,
+  "scene_split_verified": false,
+  "binary_sha256": "a742ee7c7dec36894f44d1430dee87287e301aa05ac9c8ab4ec55808ff6fbbb8",
+  "dataset_sha256": "6913626f37866ac353f4474eb62a74e74977342044a2235296bdb7681241f09a",
+  "training_binary_sha256": "ba069c8d3467abf22d301b76e04781082d48ae57dc25756560a271ef46adc871"
+}

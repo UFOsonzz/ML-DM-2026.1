@@ -1,0 +1,164 @@
+{
+  "scope": "Project cleanup only. Frozen models and evaluation numbers preserved; no retraining or quality improvement claim. Builds and runtime checks executed on this host using existing Python dependencies.",
+  "retained_baselines": [
+    "improved",
+    "roi",
+    "enhanced",
+    "hybrid"
+  ],
+  "frozen_runtime_files": 16,
+  "frozen_hashes_verified": 38,
+  "frozen_metric_scopes_recomputed": 9,
+  "clean_checkout_excludes": [
+    ".env",
+    "data",
+    ".venv",
+    "build"
+  ],
+  "cpp_tests": 5,
+  "classical_python_tests": 19,
+  "hybrid_python_tests": 5,
+  "runtime": {
+    "runs": [
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "improved",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "roi",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "enhanced",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "hybrid",
+        "boxes": 6,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "hybrid_rich",
+        "boxes": 6,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "improved",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "roi",
+        "boxes": 1,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "enhanced",
+        "boxes": 1,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "hybrid",
+        "boxes": 0,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "hybrid_rich",
+        "boxes": 0,
+        "matches_frozen_predictions": true
+      }
+    ],
+    "box_tolerance_pixels": 0.02,
+    "score_tolerance": 0.002,
+    "scope": "Public commands, local frozen weights, CPU; two previously evaluated test images. No training or quality improvement claim."
+  },
+  "source_sha256": {
+    "CMakeLists.txt": "52c27d8783287013a5f9cee6319abd8be8e46ce44b3cbf41be68b3ffd6f4c3e2",
+    "include/HOG.hpp": "15173fa1c69834607fee8ed280247260eca7237552bc0ca77f6b4eb8ad0b56c0",
+    "include/SVM.hpp": "507363286aa1fa37c29df8e1c247c190151213589a57b869d125be0fc5145dfc",
+    "include/accelerate.hpp": "f46b81fd03166581c164942841204778e66237307feb03f4985a73ba27277dde",
+    "include/baseline.hpp": "bfd833fd1237697679d90400a1e2f2a8e5bdd000c9cbc4dbbf8c76a7dfee8ac6",
+    "include/cascade.hpp": "7935e387cee1020cc37a0a6d13c932dfbfedc34fb03460a7d8dda97ce601bb4d",
+    "include/detail/HOG.tpp": "0b4e2a8c752ef3161bd8236f8945e106a5eac3c518265b61f701562b779f0b8b",
+    "include/detail/SVM.tpp": "a15055a0964c73c735b9a080121160bb3db988dfb3918ea807b1b3320b61ae12",
+    "include/detail/image.tpp": "521746ca946b16c54a89529bd540d25c1afdd65c5a760cea08abf993e531a699",
+    "include/detail/math.tpp": "85634b3339de563f3c5c92488e7aaa02d164234d817b4c221e01fc296e8add08",
+    "include/detector.hpp": "b7f77ee41aeb1a69f9f67f690e9514d594119abe9d5edb789c67db57a7cb4671",
+    "include/enhanced.hpp": "bfe1a5b4c75d4d14cced540b59e2eec307e24aab5bfb92238050ed3babb80ab3",
+    "include/enhanced_io.hpp": "0920be2d8ac81174c75a4efc8d5649821699a6de15b99d30d4ec77070efbf13f",
+    "include/features.hpp": "32cc8cc26cd9c8224e1718e7a43bc83122e8abd4fa0fbf5ceabaf535ddf702cd",
+    "include/image.hpp": "d8e1e889dbbce025ddf4a79352a52b22cc72c2de90f2fbe024e2cd1c1efc5cdd",
+    "include/math.hpp": "d3b95b60024420a22a44bf847a936babf30e6fb58253a23109be951829b2d9c6",
+    "include/orientation.hpp": "c232eaddb427d3b03ebddf771992b82944b697874b6524bbfe4f1a1d0f48b49b",
+    "include/region_proposal.hpp": "34ea59a35873a6c63e4fdc48d85fd93a635692237bc3938fc15b1843235433e0",
+    "include/spatial_prior.hpp": "4347358a4dff8165a2c5a3020f4add44e3ff8c3cbbc2633af298498aef3d7a15",
+    "requirements-hybrid.txt": "42b1c0cf94ff0313c944a8a0b7f10123590f219fb37c54bf72786f6d6bd12508",
+    "requirements.txt": "7557637e1b435495daf62b2da1e876020177c85f14bc42f06dfe9e65bb8546e1",
+    "scripts/benchmark_hybrid.py": "238d01c5e512f22e5d2a1d804af71fcea099f03f523b1f14fe8264c2ae343409",
+    "scripts/build.sh": "1c6f3f7224c7c2382c2f0b87fba8b9ce684713cda2da8a6283b92b5abd3297c3",
+    "scripts/prepare_data.py": "95230d83a02cade7c9ffdf08fdc62812419761e473e126a31b45a0483029c772",
+    "scripts/report.py": "5a39a588c12becf9a48078133c4965f464efa003eaab0e678b04a53f05838a21",
+    "scripts/tests.sh": "5f17d1f1d446b93b57308d34e3bc0f76b55092a2fd9720a23e484e60fb7f49e4",
+    "scripts/train.sh": "e47a4764a79607e8faa5b9715d1aaff2a8fc74a81169308f2d1da1c7de68b0ff",
+    "scripts/verify_baselines.py": "6bfee6be4b3065d9add29b19c32d4ca007ace52feb0b3982395f4c574ee81ff1",
+    "scripts/verify_runtime.py": "030766fe020b45802284f6ef0f131dc13b1984f4c28dbd02c6f91b888cd3f5b0",
+    "src/audit_data.py": "b5f09e27e668a808f4c5a6e3e85c2825c2871e95a05e7d06366b61cb0f81bec9",
+    "src/download_data.py": "75bdda59a7fde8d24647bc220349e99dda6a9775ed80d9f1579d5e5b89a692b3",
+    "src/enhanced.cpp": "1e6e1fcd7cf1725e18ff5c93088019f7e490754448b4431fcee155f8419e65b0",
+    "src/head_network.py": "2f062b033fff60937374eb28521fc60d25d50a269eed237b9b8e85081d86049a",
+    "src/hybrid_features.cpp": "a59d6e8a8e0681cf91ee030d064b5fbe30abc7a75a81eccdf14458bc369c042d",
+    "src/improve.py": "ed8db7109751ae4aa920cb195e4b3e49324445ba960e410512689d9562cd284e",
+    "src/main.cpp": "7c6ff037fd30d800bdb8ce5648a63e2760bcf87b3a759ae0b55f549aeacafa5d",
+    "src/pipeline.py": "367354dfc819f749a7ca9c0fa6993adea52ea2224211c1dd64716dd742739755",
+    "src/preprocess.py": "c514a33c390720da78e24d7ac6f2d349f02f0f4fed184461e09596d667cb210b",
+    "src/propose.cpp": "d0c0d4278b35fb135fafae81cb32c05067fca561580631ae36d74cc50a57050b",
+    "src/roi.cpp": "a182df13e34f8b0c5f267c8cb0d3aca8ad53a4669578dc9e771747edd4c5f429",
+    "src/svm_training.py": "ab8d804ebd351076e613f412dee580aa61a1ea3d07420e194bc71c4a9dc85dc1",
+    "src/train_enhanced.py": "9f410f88b7478988df2fb213d6011c7d3589b8c735ffe8054af9f344358b1195",
+    "src/train_hybrid.py": "0e007fe9c96c007ac11c07fb945d85315c639eac03be5d9f0a93fd71250b8634",
+    "src/train_roi.py": "21af45f2d06d71a4e1e9558c7148e01c99571c7ce62c3cedc0479cf30b63c4ba",
+    "tests/CMakeLists.txt": "09ed1b201a68ab4e25c9ebe7cfc4e9d9671a2710137438076857a2a7604f2c1e",
+    "tests/hybrid/test_hybrid.py": "b172287d51862d06bb8c7379e27734c0620df8fe5a1485d06b212e77a4b3fbf3",
+    "tests/support/test_generate_image.cpp": "5af76fe3b5c9864b5211bbb3616cd151c15dc2b49b92b8bc55528fb4a97fec70",
+    "tests/support/test_random.hpp": "3e90babd075a2d9f444b1fc228891ddd152fe4d0e710853521fb64be21d2e11c",
+    "tests/support/test_random.tpp": "3233e86f8ec4bba0526405b26be3d71fec31cb2cb3cd6651c565b464ae47c2d3",
+    "tests/test_core.cpp": "71ac259a5544c830417ba51aa6e68b6f0404c38307e5deb33e97ce5bf7c2cb45",
+    "tests/test_enhanced.cpp": "e0ff7a7d96d977dbfc74dc0cfca8faf46f3fcadb7dc49bad405debc4964c2e35",
+    "tests/test_enhanced.py": "c86d6e31c86a8efcbc94a153ae329f75e75464e42140a1ca6d1c4ad748a26ac6",
+    "tests/test_hog.cpp": "559e574452019a6cfa019114c783e3ea6ab6b0c16e71a099e950833a105da762",
+    "tests/test_pipeline.py": "217c77dc57ddebfb186dd57d035724b647437e80765fc0f7b0a79aba1dc86c2f",
+    "tests/test_resize.cpp": "fdee038d3bf49a1536cc237e0b6279342839736b9269a19e7dc1ce0228c81722",
+    "tests/test_roi.cpp": "7880a8c6988ab7242fa189034a0d3504061cafb0a2c590c3a678e4274f6a814a",
+    "tests/test_roi.py": "b9a0bf2bbbc6fa36bfa17deb01a9183c50c39475ab7941cf0b02bb09e1e1cb49"
+  },
+  "log_sha256": {
+    "workspace": "5b468091da26fcf3cb88cc1d4ca8f1d29a0d43d075f071e7b32311c2d8c4035a",
+    "clean_checkout": "131c26099e7e3e23e81f3b6b133e285d7c597b63e288fecaa89be3a764530130"
+  },
+  "historical_reports": "PDF and Markdown per baseline are historical experiment outputs; current commands are in README.md.",
+  "removed_generated_directories": [
+    "artifacts (old caches and candidate outputs)",
+    "build (old builds, recreated release)",
+    "deliverables (duplicate ZIPs)",
+    ".cache"
+  ],
+  "local_archive": {
+    "filename": "ML-DM-2026.1-archive-20261213-142943.tar.gz",
+    "files": 720,
+    "bytes": 156172204,
+    "scope": "Source, historical reports, runtime/candidate model metadata and prior deliverable ZIPs. No dataset, environment, API key or regenerable feature/proposal caches."
+  }
+}

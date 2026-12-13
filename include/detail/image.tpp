@@ -1,71 +1,48 @@
-#include "include/image.hpp"
-
+#pragma once
 namespace image {
-    template <std::size_t New_N, std::size_t New_M, std::size_t Old_N, std::size_t Old_M>
-    [[nodiscard]] RGBImage<New_N, New_M> resize(const RGBImage<Old_N, Old_M>& src) {
-        RGBImage<New_N, New_M> new_image{};
-
-        // auto flattened_image = new_image | std::views::join;
-        // auto resized_image = std::views::iota(std::size_t{0}, New_N * New_M)
-        //                     | std::views::transform([&src, New_N, New_M, Old_N, Old_M](size_t idx) {
-                            
-        //                         std::size_t cor_x = idx / New_M;
-        //                         std::size_t cor_y = idx % New_M;
-                                
-        //                         cor_x = SAFE_CAST(std::size_t, SAFE_CAST(std::float16_t, cor_x) / New_N * Old_N);
-        //                         cor_y = SAFE_CAST(std::size_t, SAFE_CAST(std::float16_t, cor_y) / New_M * Old_M);
-
-        //                         return src[cor_x][cor_y];
-        //                     });
-
-        // std::ranges::copy(resized_image, flattened_image.begin());
-
-        // return flattened_image;
-
-        std::vector<std::size_t> row_indexes(New_N);
-        std::iota(row_indexes.begin(), row_indexes.end(), 0);
-
-        std::for_each(std::execution::par, row_indexes.begin(), row_indexes.end(), 
-            [&new_image, &src](std::size_t row_index) -> void {
-            for (std::size_t col_index : std::views::iota(0uz, New_M)) {
-                const std::size_t mapped_x = row_index * Old_N / New_N;
-                const std::size_t mapped_y = col_index * Old_M / New_M;
-
-                new_image[row_index][col_index] = src[mapped_x][mapped_y];
-            }
-        });
-
-        return new_image;
-    }
-
-    template <std::size_t N, std::size_t M>
-    inline void print_image(const RGBImage<N, M>& image) {
-        auto print_rgb = [](uint8_t r, uint8_t g, uint8_t b) -> void {
-            std::print("\033[38;2;{};{};{}m{}\033[0m", r, g, b, "0");
-        };
-
-        for (std::size_t i : std::views::iota(0uz, N)) {
-            for (std::size_t j : std::views::iota(0uz, M)) {
-                print_rgb(image[i][j][0], image[i][j][1], image[i][j][2]);
-            }
-
-            std::print("\n");
+template <std::size_t NN, std::size_t NM, std::size_t N, std::size_t M>
+[[nodiscard]] RGBImage<NN,NM> resize(const RGBImage<N,M>& src) {
+    static_assert(NN && NM && N && M);
+    RGBImage<NN,NM> out{};
+    constexpr auto columns = [] { std::array<std::size_t,NM> a{}; for(std::size_t x=0;x<NM;++x) a[x]=x*M/NM; return a; }();
+    for(std::size_t y=0;y<NN;++y) for(std::size_t x=0;x<NM;++x) out[y][x]=src[y*N/NN][columns[x]];
+    return out;
+}
+template <std::size_t N, std::size_t M>
+[[nodiscard]] GreyImage<N,M> convert_rgb_to_grey_img(const RGBImage<N,M>& src) noexcept {
+    GreyImage<N,M> out{};
+    for(std::size_t y=0;y<N;++y) for(std::size_t x=0;x<M;++x) out[y][x]=convert_rgb_to_grey(src[y][x]);
+    return out;
+}
+template <std::size_t N, std::size_t M> void print_image(const RGBImage<N,M>& src) {
+    for(const auto& row:src) { for(const auto& p:row) std::printf("\033[38;2;%d;%d;%dm0\033[0m",p[0],p[1],p[2]); std::puts(""); }
+}
+inline Gray read_pgm(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    auto token=[&]() { std::string s; while(f >> s) { if(s[0]!='#') return s; f.ignore(std::numeric_limits<std::streamsize>::max(),'\n'); } throw std::runtime_error("Truncated PGM: "+path); };
+    if(token()!="P5") throw std::runtime_error("Expected binary P5 PGM: "+path);
+    int w=std::stoi(token()), h=std::stoi(token()), max=std::stoi(token());
+    if(max!=255) throw std::runtime_error("PGM maxval must be 255");
+    char separator{}; f.get(separator);
+    if(separator=='\r' && f.peek()=='\n') f.get();
+    Gray out(w,h); std::vector<unsigned char> bytes(out.pixels.size());
+    if(!f.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size()))) throw std::runtime_error("Truncated PGM pixels");
+    std::transform(bytes.begin(),bytes.end(),out.pixels.begin(),[](unsigned char x){return float(x);});
+    return out;
+}
+inline Gray crop_resize(const Gray& src, float x, float y, float w, float h, int ow, int oh) {
+    if(!(w>0 && h>0) || !std::isfinite(x+y+w+h)) throw std::runtime_error("Invalid crop");
+    Gray out(ow,oh);
+    for(int j=0;j<oh;++j) {
+        float sy=std::clamp(y+(j+.5f)*h/oh-.5f,0.f,float(src.height-1));
+        int y0=int(sy), y1=std::min(y0+1,src.height-1); float fy=sy-y0;
+        #pragma omp simd
+        for(int i=0;i<ow;++i) {
+            float sx=std::clamp(x+(i+.5f)*w/ow-.5f,0.f,float(src.width-1));
+            int x0=int(sx),x1=std::min(x0+1,src.width-1); float fx=sx-x0;
+            out(j,i)=(1-fy)*((1-fx)*src(y0,x0)+fx*src(y0,x1))+fy*((1-fx)*src(y1,x0)+fx*src(y1,x1));
         }
     }
-
-    [[nodiscard]] constexpr GreyPixel convert_rgb_to_grey(const RGBPixel& pixel) noexcept {
-        return 0.299f16 * pixel[0] + 0.587f16 * pixel[1] + 0.114f16 * pixel[2];
-    }
-
-    template <std::size_t N, std::size_t M>
-    [[nodiscard]] GreyImage<N, M> convert_rgb_to_grey_img(const RGBImage<N, M>& src) noexcept {
-        GreyImage<N, M> return_grey_image{};
-        for (std::size_t i : std::views::iota(0uz, N)) {
-            for (std::size_t j : std::views::iota(0uz, M)) {
-                return_grey_image[i][j] = convert_rgb_to_grey(src[i][j]);
-            }
-        }
-
-        return return_grey_image;
-    }
+    return out;
+}
 }

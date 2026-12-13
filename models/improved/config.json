@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "min_head": 32,
+  "max_head": 512,
+  "aspect_ratios": [
+    0.4,
+    0.65,
+    1.0
+  ],
+  "max_detections": 3,
+  "max_gt_heads": 3,
+  "head_c": 0.1,
+  "head_selected_candidate": "head_round2.svm",
+  "scene_split_verified": false,
+  "binary_sha256": "6fd181d6eeeb73f7e52193d9de631f2ff6808aeb11f2b5e33ae981d8fa2c50d5",
+  "dataset_sha256": "6913626f37866ac353f4474eb62a74e74977342044a2235296bdb7681241f09a",
+  "modes": {
+    "plain": {
+      "c": 0.1,
+      "head_threshold": 0.9281600784,
+      "val_head_f1": 0.11465968586387434,
+      "val_detection_macro_f1": 0.06764092020453792
+    }
+  },
+  "scope": "At most three annotated heads; plain HOG + SVM; no torso labels"
+}

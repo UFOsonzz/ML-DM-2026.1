@@ -1,0 +1,26 @@
+{
+  "train": {
+    "head_class_counts": {
+      "no_helmet": 4135,
+      "helmet": 11859
+    },
+    "unmatchable_by_square_24_256_at_iou50": 8549,
+    "total_heads": 15994
+  },
+  "val": {
+    "head_class_counts": {
+      "no_helmet": 3482,
+      "helmet": 4618
+    },
+    "unmatchable_by_square_24_256_at_iou50": 3768,
+    "total_heads": 8100
+  },
+  "test": {
+    "head_class_counts": {
+      "no_helmet": 448,
+      "helmet": 1699
+    },
+    "unmatchable_by_square_24_256_at_iou50": 582,
+    "total_heads": 2147
+  }
+}

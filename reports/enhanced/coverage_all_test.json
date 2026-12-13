@@ -1,0 +1,25 @@
+{
+  "gt": 2147,
+  "gt_covered_iou50": 2057,
+  "gt_covered_iou75": 1019,
+  "coarse_only_gt_covered_iou50": 1767,
+  "recall_iou50": 0.9580810433162552,
+  "coarse_only_recall_iou50": 0.8230088495575221,
+  "proposals_mean": 19445.10507674144,
+  "proposals_max": 40157,
+  "by_size_hits_total": {
+    "small_lt32": [
+      574,
+      652
+    ],
+    "medium_32_96": [
+      935,
+      943
+    ],
+    "large_ge96": [
+      548,
+      552
+    ]
+  },
+  "definition": "Geometric coverage of all proposals, before SVM and candidate cap; not detector recall"
+}

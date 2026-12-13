@@ -1,10 +1,22 @@
+# Local credentials and environments
 .env
-data/
+.env.*
+!.env.example
+env
 .venv/
+venv/
+# Downloaded data and regenerable outputs
+data/
+artifacts/
+build/
+cmake-build-*/
+deliverables/
+.cache/
 __pycache__/
+*.py[cod]
 .ipynb_checkpoints/
+compile_commands.json
+.vscode/
 .DS_Store
 Thumbs.db
-.vscode
-build/
-.cache/
+cleanup_archive_path.txt

@@ -1,0 +1,116 @@
+{
+  "images": 8466,
+  "unique_pixel_images": 8464,
+  "exact_duplicates": 2,
+  "classes": [
+    "bike",
+    "helmet",
+    "no-helmet",
+    "number-plate"
+  ],
+  "class_counts": {
+    "2": 8067,
+    "1": 18178,
+    "0": 10641,
+    "3": 8418
+  },
+  "source_groups": 273,
+  "original_groups_crossing_splits": 122,
+  "new_split_counts": {
+    "train": 5926,
+    "val": 1693,
+    "test": 847
+  },
+  "head_max_side_quantiles": {
+    "min": 2.0,
+    "p05": 15.0,
+    "p50": 48.5,
+    "p95": 173.79999999999927,
+    "max": 640.0
+  },
+  "invalid_boxes": 0,
+  "scene_split_verified": false,
+  "group_policy": "Conservative inferred filename source families + exact pixel duplicates. frame_N_* grouped together as one camera collection. Not verified camera/video metadata.",
+  "largest_groups": [
+    [
+      "camera_frame_collection",
+      3427
+    ],
+    [
+      "numeric_image_collection",
+      1228
+    ],
+    [
+      "video:hdetect2",
+      681
+    ],
+    [
+      "family:BikesHelmets#_png_jpg",
+      567
+    ],
+    [
+      "video:test50",
+      272
+    ],
+    [
+      "family:helmetimage-#-_jpg",
+      266
+    ],
+    [
+      "video:he2",
+      222
+    ],
+    [
+      "family:Untitled-Made-with-FlexClip-#_jpg",
+      96
+    ],
+    [
+      "video:test34",
+      92
+    ],
+    [
+      "video:test25",
+      71
+    ],
+    [
+      "video:test18",
+      65
+    ],
+    [
+      "video:test37",
+      58
+    ],
+    [
+      "video:3783241-hd_1920_1080_25fps",
+      54
+    ],
+    [
+      "video:test4",
+      47
+    ],
+    [
+      "video:4c3e5038-bc76-49c2-bcfe-c9ef8207b027",
+      42
+    ],
+    [
+      "video:190625_26_RainyStreets_HD_30",
+      41
+    ],
+    [
+      "video:test14",
+      40
+    ],
+    [
+      "video:853908-hd_1920_1080_25fps",
+      38
+    ],
+    [
+      "video:test5",
+      36
+    ],
+    [
+      "video:test45",
+      35
+    ]
+  ]
+}

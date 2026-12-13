@@ -1,0 +1,23 @@
+# Helmet and Number Plate Detection for Motorbike Safety > 2026-03-18 2:08pm
+https://universe.roboflow.com/hello-og/helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn
+
+Provided by a Roboflow user
+License: CC BY 4.0
+
+**Project Overview**
+This project, Helmet and Number Plate Detection for Motorbike Safety, provides a dataset for detecting motorbike riders wearing helmets, riders without helmets, and the presence of number plates. The dataset can be used for road safety monitoring, automated enforcement, and toll access systems.
+
+1. Classes:
+The dataset includes the following classes:
+
+* Bike: Identifies motorcycles and two-wheelers.
+* Helmet: Detects riders wearing helmets.
+* No Helmet: Identifies riders without helmets.
+* Number Plate: Detects the presence of a number plate on the vehicle.
+
+2. Current Status:
+Training Complete: Using the YOLOv11 model, we trained with 20,000 images across 300 epochs to achieve high accuracy.
+Public and Open to Contribution: The dataset allows community contributions to continually improve label accuracy and expand the dataset.
+
+3. External Resources:
+[YOLOv11 Documentation](https://docs.ultralytics.com/models/yolo11/)
