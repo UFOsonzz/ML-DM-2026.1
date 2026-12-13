@@ -23,6 +23,20 @@ inline float cosine_lr(int step, int total_steps, float lr_max, float lr_min = 1
 }
 
 /**
+ * Linear LR warmup over warmup_steps followed by cosine annealing decay.
+ */
+inline float warmup_cosine_lr(int step, int warmup_steps, int total_steps,
+                              float lr_max, float lr_min = 1e-5f) {
+    if (warmup_steps > 0 && step < warmup_steps) {
+        const float start_lr = 0.1f * lr_max;
+        const float frac = static_cast<float>(step + 1) / static_cast<float>(warmup_steps);
+        return start_lr + (lr_max - start_lr) * frac;
+    }
+    const int rem_steps = std::max(1, total_steps - std::max(0, warmup_steps));
+    return cosine_lr(step - std::max(0, warmup_steps), rem_steps, lr_max, lr_min);
+}
+
+/**
  * AdamW optimizer with global L2 gradient norm clipping.
  */
 class AdamW {

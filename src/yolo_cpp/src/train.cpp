@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -24,19 +25,23 @@ namespace fs = std::filesystem;
 
 struct TrainArgs {
     std::string data = "data/processed";
-    int epochs = 30;
+    int epochs = 80;
     int batch = 16;
     int imgsz = 320;
-    int patience = 15;
+    int patience = 20;
+    int warmup_epochs = 3;
+    int close_mosaic = 10;
     float lr = 1e-3f;
     float min_lr = 1e-5f;
-    float weight_decay = 5e-4f;
-    std::string out = "runs/yolo_cpp/tiny_yolo";
+    float weight_decay = 1e-3f;
+    std::string out = "runs/yolo_cpp/tiny_yolo_v2_helmet";
+    std::string weights_backup = "weights/tiny_yolo_v2_best.bin";
     std::string resume;
     int overfit = 0;
-    unsigned int seed = 42;
+    unsigned int seed = 0;
     int threads = 0;
     bool no_aug = false;
+    bool no_mosaic = false;
 };
 
 TrainArgs parse_args(int argc, char** argv) {
@@ -55,19 +60,24 @@ TrainArgs parse_args(int argc, char** argv) {
         else if (flag == "--batch") args.batch = std::stoi(next_val(flag));
         else if (flag == "--imgsz") args.imgsz = std::stoi(next_val(flag));
         else if (flag == "--patience") args.patience = std::stoi(next_val(flag));
+        else if (flag == "--warmup-epochs") args.warmup_epochs = std::stoi(next_val(flag));
+        else if (flag == "--close-mosaic") args.close_mosaic = std::stoi(next_val(flag));
         else if (flag == "--lr") args.lr = std::stof(next_val(flag));
         else if (flag == "--min-lr") args.min_lr = std::stof(next_val(flag));
         else if (flag == "--weight-decay") args.weight_decay = std::stof(next_val(flag));
         else if (flag == "--out") args.out = next_val(flag);
+        else if (flag == "--weights-backup") args.weights_backup = next_val(flag);
         else if (flag == "--resume") args.resume = next_val(flag);
         else if (flag == "--overfit") args.overfit = std::stoi(next_val(flag));
         else if (flag == "--seed") args.seed = static_cast<unsigned int>(std::stoul(next_val(flag)));
         else if (flag == "--threads") args.threads = std::stoi(next_val(flag));
         else if (flag == "--no-aug") args.no_aug = true;
+        else if (flag == "--no-mosaic") args.no_mosaic = true;
         else if (flag == "--help" || flag == "-h") {
             std::cout << "Usage: train [--data DIR] [--epochs N] [--batch N] [--imgsz N] [--patience N] "
-                      << "[--lr F] [--min-lr F] [--weight-decay F] [--out DIR] [--resume FILE] "
-                      << "[--overfit N] [--seed N] [--threads N] [--no-aug]\n";
+                      << "[--warmup-epochs N] [--close-mosaic N] [--lr F] [--min-lr F] "
+                      << "[--weight-decay F] [--out DIR] [--weights-backup FILE] [--resume FILE] "
+                      << "[--overfit N] [--seed N] [--threads N] [--no-aug] [--no-mosaic]\n";
             std::exit(0);
         } else {
             std::cerr << "Unknown argument: " << flag << "\n";
@@ -81,7 +91,6 @@ EvalResult evaluate_split(TinyYOLO& model, const YoloLoss& criterion, const Helm
                           const std::vector<int>& indices, int batch_size, float& avg_loss) {
     model.set_training(false);
     const YoloConfig& cfg = model.config();
-    const auto& samples = ds.samples();
 
     std::vector<std::vector<Detection>> preds_per_image;
     std::vector<std::vector<GroundTruthBox>> gts_per_image;
@@ -89,21 +98,22 @@ EvalResult evaluate_split(TinyYOLO& model, const YoloLoss& criterion, const Helm
     gts_per_image.reserve(indices.size());
 
     double loss_sum = 0.0;
-    Tensor x, y;
+    Tensor x;
+    std::vector<std::vector<GroundTruthBox>> batch_gts;
     for (std::size_t start = 0; start < indices.size(); start += static_cast<std::size_t>(batch_size)) {
         const std::size_t end = std::min(start + static_cast<std::size_t>(batch_size), indices.size());
         std::vector<int> batch_idx(indices.begin() + static_cast<std::ptrdiff_t>(start),
                                    indices.begin() + static_cast<std::ptrdiff_t>(end));
 
-        ds.get_batch(batch_idx, x, y, false);
-        Tensor pred = model.forward(x);
-        const LossBreakdown bd = criterion.forward_and_backward(pred, y);
+        ds.get_batch(batch_idx, x, batch_gts, false, false);
+        std::array<Tensor, 3> preds = model.forward(x);
+        const LossBreakdown bd = criterion.forward_and_backward(preds, batch_gts);
         loss_sum += static_cast<double>(bd.total) * static_cast<double>(batch_idx.size());
 
-        auto batch_dets = decode_predictions(pred, cfg, 0.05f);
+        auto batch_dets = decode_predictions(preds, cfg, 0.05f);
         for (std::size_t bi = 0; bi < batch_idx.size(); ++bi) {
             preds_per_image.push_back(nms(std::move(batch_dets[bi]), 0.45f));
-            gts_per_image.push_back(samples[batch_idx[bi]].boxes);
+            gts_per_image.push_back(std::move(batch_gts[bi]));
         }
     }
 
@@ -122,7 +132,9 @@ int main(int argc, char** argv) {
         std::cerr << "Invalid --imgsz " << args.imgsz << ": must be a multiple of 32 (>= 32).\n";
         return 1;
     }
-    const YoloConfig cfg{args.imgsz, args.imgsz / 32, 2, 2};
+
+    YoloConfig cfg;
+    cfg.img_size = args.imgsz;
     TinyYOLO model(cfg);
 
     if (!args.resume.empty()) {
@@ -145,13 +157,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    std::vector<int> train_indices;
-    if (is_overfit) {
-        const int count = std::min(args.overfit, static_cast<int>(train_ds.size()));
-        train_indices.resize(static_cast<std::size_t>(count));
-    } else {
-        train_indices.resize(train_ds.size());
-    }
+    const std::size_t n_train = is_overfit
+        ? static_cast<std::size_t>(std::min(args.overfit, static_cast<int>(train_ds.size())))
+        : train_ds.size();
+    std::vector<int> train_indices(n_train);
     std::iota(train_indices.begin(), train_indices.end(), 0);
 
     std::vector<int> val_indices;
@@ -162,23 +171,28 @@ int main(int argc, char** argv) {
 
     fs::create_directories(args.out);
     std::ofstream csv(fs::path(args.out) / "results.csv");
-    csv << "epoch,lr,train_loss,coord,obj,noobj,cls,val_loss,val_map50,val_precision,val_recall,epoch_sec\n";
+    csv << "epoch,lr,train_loss,box,obj,noobj,cls,val_loss,val_map50,val_precision,val_recall,epoch_sec\n";
 
     const int steps_per_epoch = std::max(1, static_cast<int>((train_indices.size() + args.batch - 1) / args.batch));
     const int total_steps = args.epochs * steps_per_epoch;
+    const int warmup_steps = std::max(0, args.warmup_epochs) * steps_per_epoch;
     const bool use_aug = !is_overfit && !args.no_aug;
 
-    std::cout << "TinyYOLO params: " << model.num_parameters()
-              << " | imgsz=" << cfg.img_size << " (grid=" << cfg.grid_size << "x" << cfg.grid_size << ")"
+    std::cout << "TinyYOLO v2 (3-scale ResNet-FPN) params: " << model.num_parameters()
+              << " | imgsz=" << cfg.img_size
+              << " (grids=" << cfg.grid_size(0) << "," << cfg.grid_size(1) << "," << cfg.grid_size(2) << ")"
               << " | train_samples=" << train_indices.size()
               << " | val_samples=" << (is_overfit ? train_indices.size() : val_indices.size())
               << " | epochs=" << args.epochs
               << " | batch=" << args.batch
               << " | patience=" << args.patience
+              << " | warmup=" << args.warmup_epochs
+              << " | close_mosaic=" << args.close_mosaic
               << " | lr=" << args.lr << "->" << args.min_lr
               << " | weight_decay=" << args.weight_decay
               << " | threads=" << get_num_threads()
-              << " | aug=" << (use_aug ? "on" : "off") << "\n" << std::flush;
+              << " | aug=" << (use_aug ? (args.no_mosaic ? "affine" : "mosaic+affine") : "off")
+              << "\n" << std::flush;
 
     YoloLoss criterion(cfg);
     AdamW optimizer(model.parameters(), args.lr, 0.9f, 0.999f, 1e-8f, args.weight_decay);
@@ -187,11 +201,19 @@ int main(int argc, char** argv) {
     int global_step = 0;
     float best_map50 = -1.0f;
     int epochs_no_improve = 0;
-    Tensor x_batch, y_batch;
+    Tensor x_batch;
+    std::vector<std::vector<GroundTruthBox>> batch_gts;
 
     for (int epoch = 1; epoch <= args.epochs; ++epoch) {
         const auto t0 = std::chrono::steady_clock::now();
         model.set_training(true);
+
+        const bool mosaic_now =
+            use_aug && !args.no_mosaic && (epoch <= std::max(0, args.epochs - args.close_mosaic));
+        if (use_aug && !args.no_mosaic && args.close_mosaic > 0 &&
+            epoch == args.epochs - args.close_mosaic + 1) {
+            std::cout << "Closing mosaic augmentation at epoch " << epoch << "\n" << std::flush;
+        }
 
         std::vector<int> shuffled = train_indices;
         if (!is_overfit) {
@@ -206,16 +228,19 @@ int main(int argc, char** argv) {
             std::vector<int> batch_idx(shuffled.begin() + static_cast<std::ptrdiff_t>(start),
                                        shuffled.begin() + static_cast<std::ptrdiff_t>(end));
 
-            optimizer.set_lr(cosine_lr(global_step++, total_steps, args.lr, args.min_lr));
+            optimizer.set_lr(warmup_cosine_lr(global_step++, warmup_steps, total_steps, args.lr, args.min_lr));
             optimizer.zero_grad();
 
-            train_ds.get_batch(batch_idx, x_batch, y_batch, use_aug, &rng);
-            Tensor pred = model.forward(x_batch);
-            const LossBreakdown bd = criterion.forward_and_backward(pred, y_batch);
+            train_ds.get_batch(batch_idx, x_batch, batch_gts, use_aug, mosaic_now, &rng);
+            std::array<Tensor, 3> preds = model.forward(x_batch);
+            const LossBreakdown bd = criterion.forward_and_backward(preds, batch_gts);
 
-            Tensor grad_out(pred.n, pred.c, pred.h, pred.w);
-            grad_out.data = std::move(pred.grad);
-            model.backward(grad_out);
+            std::array<Tensor, 3> grad_outs;
+            for (int s = 0; s < YoloConfig::kNumScales; ++s) {
+                grad_outs[s] = Tensor(preds[s].n, preds[s].c, preds[s].h, preds[s].w);
+                grad_outs[s].data = std::move(preds[s].grad);
+            }
+            model.backward(grad_outs);
             optimizer.step();
 
             const double w = static_cast<double>(batch_idx.size());
@@ -253,11 +278,13 @@ int main(int argc, char** argv) {
             if (eval_res.map50 > best_map50) {
                 best_map50 = eval_res.map50;
                 epochs_no_improve = 0;
-                const std::string best_path = (fs::path(args.out) / "best.bin").string();
-                model.save(best_path);
-                if (!is_overfit) {
-                    fs::create_directories("weights");
-                    model.save("weights/tiny_yolo_cpp_best.bin");
+                model.save((fs::path(args.out) / "best.bin").string());
+                if (!is_overfit && !args.weights_backup.empty()) {
+                    const fs::path backup_path(args.weights_backup);
+                    if (backup_path.has_parent_path()) {
+                        fs::create_directories(backup_path.parent_path());
+                    }
+                    model.save(backup_path.string());
                 }
             } else {
                 ++epochs_no_improve;
@@ -274,7 +301,7 @@ int main(int argc, char** argv) {
                       << " | lr=" << std::scientific << std::setprecision(2) << optimizer.lr()
                       << std::fixed << std::setprecision(4)
                       << " | loss=" << tr_loss
-                      << " (c=" << tr_coord << " o=" << tr_obj << " no=" << tr_noobj << " cls=" << tr_cls << ")";
+                      << " (box=" << tr_coord << " obj=" << tr_obj << " no=" << tr_noobj << " cls=" << tr_cls << ")";
             if (run_eval) {
                 std::cout << " | " << (is_overfit ? "overfit" : "val")
                           << "_loss=" << val_loss

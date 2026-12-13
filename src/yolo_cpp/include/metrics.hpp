@@ -57,59 +57,78 @@ inline float compute_iou(const Detection& a, const Detection& b) {
 }
 
 /**
- * Decode raw TinyYOLO logits [N, B*5+C, S, S] into normalized detections per image.
+ * Decode multi-scale TinyYOLO v2 logits [3 x (N, A*(5+C), S, S)] into normalized detections.
  */
 inline std::vector<std::vector<Detection>> decode_predictions(
-    const Tensor& pred, const YoloConfig& cfg, float conf_thresh = 0.25f) {
-    const int S = cfg.grid_size;
-    const int B = cfg.num_boxes;
+    const std::array<Tensor, 3>& preds, const YoloConfig& cfg, float conf_thresh = 0.25f) {
+    const int N = preds[0].n;
+    const int A = cfg.num_anchors;
     const int C = cfg.num_classes;
-    assert(pred.c == cfg.out_channels() && pred.h == S && pred.w == S);
+    const int slot_stride = 5 + C;
 
-    std::vector<std::vector<Detection>> out(static_cast<std::size_t>(pred.n));
-    const float inv_s = 1.0f / static_cast<float>(S);
-    const int cls_base = B * 5;
+    std::vector<std::vector<Detection>> out(static_cast<std::size_t>(N));
 
-    for (int ni = 0; ni < pred.n; ++ni) {
-        auto& dets = out[ni];
-        for (int row = 0; row < S; ++row) {
-            for (int col = 0; col < S; ++col) {
-                int best_cls = 0;
-                float best_cls_prob = -1.0f;
-                for (int k = 0; k < C; ++k) {
-                    const float p = sigmoid(pred.at(ni, cls_base + k, row, col));
-                    if (p > best_cls_prob) {
-                        best_cls_prob = p;
-                        best_cls = k;
-                    }
-                }
+    for (int s = 0; s < YoloConfig::kNumScales; ++s) {
+        const Tensor& pred = preds[s];
+        const int S = cfg.grid_size(s);
+        assert(pred.n == N && pred.c == cfg.out_channels() && pred.h == S && pred.w == S);
+        const float inv_s = 1.0f / static_cast<float>(S);
 
-                for (int b = 0; b < B; ++b) {
-                    const int base = b * 5;
-                    const float obj_conf = sigmoid(pred.at(ni, base + 4, row, col));
-                    const float score = obj_conf * best_cls_prob;
-                    if (score < conf_thresh) {
-                        continue;
-                    }
+        for (int ni = 0; ni < N; ++ni) {
+            auto& dets = out[ni];
+            for (int a = 0; a < A; ++a) {
+                const int ch_base = a * slot_stride;
+                const float aw = cfg.anchors[s][a].first;
+                const float ah = cfg.anchors[s][a].second;
 
-                    const float tx = sigmoid(pred.at(ni, base + 0, row, col));
-                    const float ty = sigmoid(pred.at(ni, base + 1, row, col));
-                    const float w = sigmoid(pred.at(ni, base + 2, row, col));
-                    const float h = sigmoid(pred.at(ni, base + 3, row, col));
+                for (int row = 0; row < S; ++row) {
+                    for (int col = 0; col < S; ++col) {
+                        const float obj_conf = sigmoid(pred.at(ni, ch_base + 4, row, col));
+                        if (obj_conf < conf_thresh) {
+                            continue;
+                        }
 
-                    const float cx = (static_cast<float>(col) + tx) * inv_s;
-                    const float cy = (static_cast<float>(row) + ty) * inv_s;
+                        int best_cls = 0;
+                        float best_cls_prob = -1.0f;
+                        for (int k = 0; k < C; ++k) {
+                            const float p = sigmoid(pred.at(ni, ch_base + 5 + k, row, col));
+                            if (p > best_cls_prob) {
+                                best_cls_prob = p;
+                                best_cls = k;
+                            }
+                        }
 
-                    Detection d;
-                    d.x1 = std::clamp(cx - 0.5f * w, 0.0f, 1.0f);
-                    d.y1 = std::clamp(cy - 0.5f * h, 0.0f, 1.0f);
-                    d.x2 = std::clamp(cx + 0.5f * w, 0.0f, 1.0f);
-                    d.y2 = std::clamp(cy + 0.5f * h, 0.0f, 1.0f);
-                    d.score = score;
-                    d.cls = best_cls;
+                        const float score = obj_conf * best_cls_prob;
+                        if (score < conf_thresh) {
+                            continue;
+                        }
 
-                    if (d.x2 > d.x1 && d.y2 > d.y1) {
-                        dets.push_back(d);
+                        const float sx = sigmoid(pred.at(ni, ch_base + 0, row, col));
+                        const float sy = sigmoid(pred.at(ni, ch_base + 1, row, col));
+                        const float sw = sigmoid(pred.at(ni, ch_base + 2, row, col));
+                        const float sh = sigmoid(pred.at(ni, ch_base + 3, row, col));
+
+                        const float px = 2.0f * sx - 0.5f;
+                        const float py = 2.0f * sy - 0.5f;
+                        const float bw = 2.0f * sw;
+                        const float bh = 2.0f * sh;
+
+                        const float cx = (static_cast<float>(col) + px) * inv_s;
+                        const float cy = (static_cast<float>(row) + py) * inv_s;
+                        const float w = aw * bw * bw;
+                        const float h = ah * bh * bh;
+
+                        Detection d;
+                        d.x1 = std::clamp(cx - 0.5f * w, 0.0f, 1.0f);
+                        d.y1 = std::clamp(cy - 0.5f * h, 0.0f, 1.0f);
+                        d.x2 = std::clamp(cx + 0.5f * w, 0.0f, 1.0f);
+                        d.y2 = std::clamp(cy + 0.5f * h, 0.0f, 1.0f);
+                        d.score = score;
+                        d.cls = best_cls;
+
+                        if (d.x2 > d.x1 && d.y2 > d.y1) {
+                            dets.push_back(d);
+                        }
                     }
                 }
             }

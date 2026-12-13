@@ -16,7 +16,7 @@ namespace {
 using namespace yolo;
 
 struct EvalArgs {
-    std::string weights = "runs/yolo_cpp/tiny_yolo/best.bin";
+    std::string weights = "runs/yolo_cpp/tiny_yolo_v2_helmet/best.bin";
     std::string data = "data/processed";
     std::string split = "test";
     int batch = 16;
@@ -93,28 +93,28 @@ int main(int argc, char** argv) {
     preds_per_image.reserve(indices.size());
     gts_per_image.reserve(indices.size());
 
-    const auto& samples = ds.samples();
     double infer_ms = 0.0;
-    Tensor x_batch, y_batch;
+    Tensor x_batch;
+    std::vector<std::vector<GroundTruthBox>> batch_gts;
 
     for (std::size_t start = 0; start < indices.size(); start += static_cast<std::size_t>(args.batch)) {
         const std::size_t end = std::min(start + static_cast<std::size_t>(args.batch), indices.size());
         std::vector<int> batch_idx(indices.begin() + static_cast<std::ptrdiff_t>(start),
                                    indices.begin() + static_cast<std::ptrdiff_t>(end));
 
-        ds.get_batch(batch_idx, x_batch, y_batch, false);
+        ds.get_batch(batch_idx, x_batch, batch_gts, false, false);
 
         const auto t0 = std::chrono::steady_clock::now();
-        const Tensor pred = model.forward(x_batch);
-        auto batch_dets = decode_predictions(pred, cfg, args.conf);
+        const std::array<Tensor, 3> preds = model.forward(x_batch);
+        auto batch_dets = decode_predictions(preds, cfg, args.conf);
         for (std::size_t bi = 0; bi < batch_idx.size(); ++bi) {
             preds_per_image.push_back(nms(std::move(batch_dets[bi]), args.iou));
         }
         const auto t1 = std::chrono::steady_clock::now();
         infer_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-        for (int idx : batch_idx) {
-            gts_per_image.push_back(samples[idx].boxes);
+        for (auto& gts : batch_gts) {
+            gts_per_image.push_back(std::move(gts));
         }
     }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <limits>
@@ -588,5 +589,144 @@ private:
     int cached_in_w_ = 0;
     std::vector<int> argmax_indices_;
 };
+
+/**
+ * Nearest-neighbor 2x spatial upsampling layer.
+ */
+class Upsample2x : public Layer {
+public:
+    Tensor forward(const Tensor& input) override {
+        const int out_h = input.h * 2;
+        const int out_w = input.w * 2;
+        Tensor out(input.n, input.c, out_h, out_w);
+
+        const int in_plane = input.h * input.w;
+        const int out_plane = out_h * out_w;
+        const int total_planes = input.n * input.c;
+
+        parallel_for(total_planes, [&](int plane_idx) {
+            const float* in_ptr = input.data.data() + static_cast<std::size_t>(plane_idx) * in_plane;
+            float* out_ptr = out.data.data() + static_cast<std::size_t>(plane_idx) * out_plane;
+            for (int h = 0; h < input.h; ++h) {
+                const float* src_row = in_ptr + static_cast<std::size_t>(h) * input.w;
+                float* dst_row0 = out_ptr + static_cast<std::size_t>(2 * h) * out_w;
+                float* dst_row1 = dst_row0 + out_w;
+                for (int w = 0; w < input.w; ++w) {
+                    const float v = src_row[w];
+                    const int w2 = 2 * w;
+                    dst_row0[w2] = v;
+                    dst_row0[w2 + 1] = v;
+                    dst_row1[w2] = v;
+                    dst_row1[w2 + 1] = v;
+                }
+            }
+        });
+        return out;
+    }
+
+    Tensor backward(const Tensor& grad_output) override {
+        assert(grad_output.h % 2 == 0 && grad_output.w % 2 == 0);
+        const int in_h = grad_output.h / 2;
+        const int in_w = grad_output.w / 2;
+        Tensor grad_in(grad_output.n, grad_output.c, in_h, in_w);
+
+        const int in_plane = in_h * in_w;
+        const int out_plane = grad_output.h * grad_output.w;
+        const int total_planes = grad_output.n * grad_output.c;
+
+        parallel_for(total_planes, [&](int plane_idx) {
+            const float* dy_ptr = grad_output.data.data() + static_cast<std::size_t>(plane_idx) * out_plane;
+            float* dx_ptr = grad_in.data.data() + static_cast<std::size_t>(plane_idx) * in_plane;
+            for (int h = 0; h < in_h; ++h) {
+                const float* row0 = dy_ptr + static_cast<std::size_t>(2 * h) * grad_output.w;
+                const float* row1 = row0 + grad_output.w;
+                float* dst_row = dx_ptr + static_cast<std::size_t>(h) * in_w;
+                for (int w = 0; w < in_w; ++w) {
+                    const int w2 = 2 * w;
+                    dst_row[w] = row0[w2] + row0[w2 + 1] + row1[w2] + row1[w2 + 1];
+                }
+            }
+        });
+        return grad_in;
+    }
+};
+
+/**
+ * Concatenate two NCHW tensors along the channel axis.
+ */
+inline Tensor concat_channels(const Tensor& a, const Tensor& b) {
+    assert(a.n == b.n && a.h == b.h && a.w == b.w);
+    Tensor out(a.n, a.c + b.c, a.h, a.w);
+    const std::size_t spatial = static_cast<std::size_t>(a.h) * a.w;
+    const std::size_t a_stride = static_cast<std::size_t>(a.c) * spatial;
+    const std::size_t b_stride = static_cast<std::size_t>(b.c) * spatial;
+    const std::size_t out_stride = a_stride + b_stride;
+
+    parallel_for(a.n, [&](int ni) {
+        float* dst = out.data.data() + static_cast<std::size_t>(ni) * out_stride;
+        std::copy_n(a.data.data() + static_cast<std::size_t>(ni) * a_stride, a_stride, dst);
+        std::copy_n(b.data.data() + static_cast<std::size_t>(ni) * b_stride, b_stride, dst + a_stride);
+    });
+    return out;
+}
+
+/**
+ * Split channel-concatenated gradient tensor back into two branch gradients.
+ */
+inline void split_channels_grad(const Tensor& grad_cat, int c_a, int c_b, Tensor& grad_a, Tensor& grad_b) {
+    assert(grad_cat.c == c_a + c_b);
+    grad_a = Tensor(grad_cat.n, c_a, grad_cat.h, grad_cat.w);
+    grad_b = Tensor(grad_cat.n, c_b, grad_cat.h, grad_cat.w);
+    const std::size_t spatial = static_cast<std::size_t>(grad_cat.h) * grad_cat.w;
+    const std::size_t a_stride = static_cast<std::size_t>(c_a) * spatial;
+    const std::size_t b_stride = static_cast<std::size_t>(c_b) * spatial;
+    const std::size_t cat_stride = a_stride + b_stride;
+
+    parallel_for(grad_cat.n, [&](int ni) {
+        const float* src = grad_cat.data.data() + static_cast<std::size_t>(ni) * cat_stride;
+        std::copy_n(src, a_stride, grad_a.data.data() + static_cast<std::size_t>(ni) * a_stride);
+        std::copy_n(src + a_stride, b_stride, grad_b.data.data() + static_cast<std::size_t>(ni) * b_stride);
+    });
+}
+
+/**
+ * Element-wise tensor addition out = a + b.
+ */
+inline Tensor add_tensors(const Tensor& a, const Tensor& b) {
+    assert(a.n == b.n && a.c == b.c && a.h == b.h && a.w == b.w);
+    Tensor out(a.n, a.c, a.h, a.w);
+    const int total = static_cast<int>(out.size());
+    if (total < 8192) {
+        for (int i = 0; i < total; ++i) {
+            out.data[i] = a.data[i] + b.data[i];
+        }
+    } else {
+        parallel_for_chunks(total, [&](int /*cid*/, int begin, int end) {
+            for (int i = begin; i < end; ++i) {
+                out.data[i] = a.data[i] + b.data[i];
+            }
+        });
+    }
+    return out;
+}
+
+/**
+ * In-place element-wise tensor addition dst += src.
+ */
+inline void add_inplace(Tensor& dst, const Tensor& src) {
+    assert(dst.n == src.n && dst.c == src.c && dst.h == src.h && dst.w == src.w);
+    const int total = static_cast<int>(dst.size());
+    if (total < 8192) {
+        for (int i = 0; i < total; ++i) {
+            dst.data[i] += src.data[i];
+        }
+    } else {
+        parallel_for_chunks(total, [&](int /*cid*/, int begin, int end) {
+            for (int i = begin; i < end; ++i) {
+                dst.data[i] += src.data[i];
+            }
+        });
+    }
+}
 
 }  // namespace yolo

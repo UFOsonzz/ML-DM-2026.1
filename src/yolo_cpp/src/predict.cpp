@@ -18,12 +18,13 @@ using namespace yolo;
 namespace fs = std::filesystem;
 
 struct PredictArgs {
-    std::string weights = "runs/yolo_cpp/tiny_yolo/best.bin";
+    std::string weights = "runs/yolo_cpp/tiny_yolo_v2_helmet/best.bin";
     std::string source = "data/processed/images/test";
-    std::string out = "runs/yolo_cpp/predictions";
+    std::string out = "runs/yolo_cpp/tiny_yolo_v2_helmet/predictions";
     float conf = 0.25f;
     float iou = 0.45f;
     int limit = 20;
+    int threads = 0;
 };
 
 PredictArgs parse_args(int argc, char** argv) {
@@ -43,9 +44,10 @@ PredictArgs parse_args(int argc, char** argv) {
         else if (flag == "--conf") args.conf = std::stof(next_val(flag));
         else if (flag == "--iou") args.iou = std::stof(next_val(flag));
         else if (flag == "--limit") args.limit = std::stoi(next_val(flag));
+        else if (flag == "--threads") args.threads = std::stoi(next_val(flag));
         else if (flag == "--help" || flag == "-h") {
             std::cout << "Usage: predict [--weights FILE] [--source PATH] [--out DIR] "
-                      << "[--conf F] [--iou F] [--limit N]\n";
+                      << "[--conf F] [--iou F] [--limit N] [--threads N]\n";
             std::exit(0);
         } else {
             std::cerr << "Unknown argument: " << flag << "\n";
@@ -95,6 +97,9 @@ bool is_image_file(const fs::path& p) {
 
 int main(int argc, char** argv) {
     const PredictArgs args = parse_args(argc, argv);
+    if (args.threads > 0) {
+        set_num_threads(args.threads);
+    }
     YoloConfig cfg;
     if (!TinyYOLO::peek_config(args.weights, cfg)) {
         std::cerr << "Failed to read checkpoint header from: " << args.weights << "\n";
@@ -136,8 +141,8 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        const Tensor pred = model.forward(x);
-        auto batch_dets = decode_predictions(pred, cfg, args.conf);
+        const std::array<Tensor, 3> preds = model.forward(x);
+        auto batch_dets = decode_predictions(preds, cfg, args.conf);
         const std::vector<Detection> dets = nms(std::move(batch_dets[0]), args.iou);
 
         int w = 0, h = 0, c = 0;

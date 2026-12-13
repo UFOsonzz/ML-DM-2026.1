@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cctype>
 #include <cmath>
@@ -18,17 +19,6 @@
 #include "thread_pool.hpp"
 
 namespace yolo {
-
-/**
- * Ground-truth bounding box parsed from a YOLO .txt label file (normalized [0, 1]).
- */
-struct GroundTruthBox {
-    int cls = 0;
-    float cx = 0.0f;
-    float cy = 0.0f;
-    float w = 0.0f;
-    float h = 0.0f;
-};
 
 /**
  * Single dataset item pairing an image file path with its ground-truth boxes.
@@ -54,12 +44,8 @@ inline bool load_image_nchw(const std::string& path, int dst_size, float* out_ch
         }
         return false;
     }
-    if (orig_w) {
-        *orig_w = src_w;
-    }
-    if (orig_h) {
-        *orig_h = src_h;
-    }
+    if (orig_w) *orig_w = src_w;
+    if (orig_h) *orig_h = src_h;
 
     const float scale_x = static_cast<float>(src_w) / static_cast<float>(dst_size);
     const float scale_y = static_cast<float>(src_h) / static_cast<float>(dst_size);
@@ -101,7 +87,99 @@ inline bool load_image_nchw(const std::string& path, int dst_size, float* out_ch
 }
 
 /**
- * Loads YOLO image/label splits from data/processed/ and builds grid-encoded training batches.
+ * Bilinearly resample a loaded image into normalized canvas rect [map_x1, map_y1, map_x2, map_y2]
+ * within pixel window [win_x0, win_x1) x [win_y0, win_y1) with flip and RGB photometric jitter.
+ */
+inline bool blit_image_affine(const std::string& path, int dst_size, float* dst_chw,
+                              int win_x0, int win_y0, int win_x1, int win_y1,
+                              float map_x1, float map_y1, float map_x2, float map_y2,
+                              bool flip_h, const std::array<float, 3>& rgb_gain, float contrast) {
+    int src_w = 0, src_h = 0, src_c = 0;
+    unsigned char* raw = stbi_load(path.c_str(), &src_w, &src_h, &src_c, 3);
+    if (!raw || src_w <= 0 || src_h <= 0) {
+        if (raw) stbi_image_free(raw);
+        return false;
+    }
+
+    const float map_w = std::max(map_x2 - map_x1, 1e-6f);
+    const float map_h = std::max(map_y2 - map_y1, 1e-6f);
+    const float inv_dst = 1.0f / static_cast<float>(dst_size);
+    const std::size_t plane_stride = static_cast<std::size_t>(dst_size) * dst_size;
+
+    for (int dy = win_y0; dy < win_y1; ++dy) {
+        const float v_norm = ((static_cast<float>(dy) + 0.5f) * inv_dst - map_y1) / map_h;
+        if (v_norm < 0.0f || v_norm >= 1.0f) continue;
+
+        const float sy = v_norm * static_cast<float>(src_h) - 0.5f;
+        const int y0 = std::clamp(static_cast<int>(std::floor(sy)), 0, src_h - 1);
+        const int y1 = std::min(y0 + 1, src_h - 1);
+        const float fy = std::clamp(sy - static_cast<float>(y0), 0.0f, 1.0f);
+        const float wy0 = 1.0f - fy;
+
+        for (int dx = win_x0; dx < win_x1; ++dx) {
+            float u_norm = ((static_cast<float>(dx) + 0.5f) * inv_dst - map_x1) / map_w;
+            if (u_norm < 0.0f || u_norm >= 1.0f) continue;
+            if (flip_h) u_norm = 1.0f - u_norm;
+
+            const float sx = u_norm * static_cast<float>(src_w) - 0.5f;
+            const int x0 = std::clamp(static_cast<int>(std::floor(sx)), 0, src_w - 1);
+            const int x1 = std::min(x0 + 1, src_w - 1);
+            const float fx = std::clamp(sx - static_cast<float>(x0), 0.0f, 1.0f);
+            const float wx0 = 1.0f - fx;
+
+            const unsigned char* p00 = raw + (static_cast<std::size_t>(y0) * src_w + x0) * 3;
+            const unsigned char* p01 = raw + (static_cast<std::size_t>(y0) * src_w + x1) * 3;
+            const unsigned char* p10 = raw + (static_cast<std::size_t>(y1) * src_w + x0) * 3;
+            const unsigned char* p11 = raw + (static_cast<std::size_t>(y1) * src_w + x1) * 3;
+
+            const std::size_t hw_idx = static_cast<std::size_t>(dy) * dst_size + dx;
+            for (int c = 0; c < 3; ++c) {
+                const float top = wx0 * static_cast<float>(p00[c]) + fx * static_cast<float>(p01[c]);
+                const float bot = wx0 * static_cast<float>(p10[c]) + fx * static_cast<float>(p11[c]);
+                const float raw_val = ((wy0 * top + fy * bot) / 255.0f) * rgb_gain[c];
+                const float val = (raw_val - 0.5f) * contrast + 0.5f;
+                dst_chw[static_cast<std::size_t>(c) * plane_stride + hw_idx] = std::clamp(val, 0.0f, 1.0f);
+            }
+        }
+    }
+
+    stbi_image_free(raw);
+    return true;
+}
+
+/**
+ * Map a sample's GT boxes into a target normalized rect and clip to [clip_x1, clip_y1, clip_x2, clip_y2].
+ */
+inline void transform_boxes_to_canvas(const std::vector<GroundTruthBox>& src_boxes, bool flip_h,
+                                      float map_x1, float map_y1, float map_x2, float map_y2,
+                                      float clip_x1, float clip_y1, float clip_x2, float clip_y2,
+                                      std::vector<GroundTruthBox>& out_boxes) {
+    const float map_w = map_x2 - map_x1;
+    const float map_h = map_y2 - map_y1;
+    for (const GroundTruthBox& b : src_boxes) {
+        const float cx = flip_h ? (1.0f - b.cx) : b.cx;
+        const float cy = b.cy;
+        const float bx1 = map_x1 + (cx - 0.5f * b.w) * map_w;
+        const float bx2 = map_x1 + (cx + 0.5f * b.w) * map_w;
+        const float by1 = map_y1 + (cy - 0.5f * b.h) * map_h;
+        const float by2 = map_y1 + (cy + 0.5f * b.h) * map_h;
+
+        const float cx1 = std::clamp(bx1, clip_x1, clip_x2);
+        const float cx2 = std::clamp(bx2, clip_x1, clip_x2);
+        const float cy1 = std::clamp(by1, clip_y1, clip_y2);
+        const float cy2 = std::clamp(by2, clip_y1, clip_y2);
+
+        const float nw = cx2 - cx1;
+        const float nh = cy2 - cy1;
+        const float orig_scaled_area = std::max(1e-7f, (b.w * map_w) * (b.h * map_h));
+        if (nw >= 0.005f && nh >= 0.005f && (nw * nh) >= 0.15f * orig_scaled_area) {
+            out_boxes.push_back(GroundTruthBox{b.cls, 0.5f * (cx1 + cx2), 0.5f * (cy1 + cy2), nw, nh});
+        }
+    }
+}
+
+/**
+ * Loads YOLO image/label splits from data/processed/ and prepares augmented batches.
  */
 class HelmetDataset {
 public:
@@ -120,9 +198,7 @@ public:
 
         std::vector<fs::path> image_paths;
         for (const auto& entry : fs::directory_iterator(img_dir)) {
-            if (!entry.is_regular_file()) {
-                continue;
-            }
+            if (!entry.is_regular_file()) continue;
             std::string ext = entry.path().extension().string();
             for (char& ch : ext) {
                 ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -165,73 +241,123 @@ public:
     [[nodiscard]] const std::vector<Sample>& samples() const { return samples_; }
     [[nodiscard]] const YoloConfig& config() const { return cfg_; }
 
-    void get_batch(const std::vector<int>& indices, Tensor& x_batch, Tensor& y_batch,
-                   bool augment = false, std::mt19937* rng = nullptr) const {
+    void get_batch(const std::vector<int>& indices, Tensor& x_batch,
+                   std::vector<std::vector<GroundTruthBox>>& batch_gts,
+                   bool augment = false, bool use_mosaic = false,
+                   std::mt19937* rng = nullptr) const {
         const int batch_n = static_cast<int>(indices.size());
         const int img_size = cfg_.img_size;
-        const int S = cfg_.grid_size;
-        const int C = cfg_.num_classes;
 
         x_batch = Tensor(batch_n, 3, img_size, img_size);
-        y_batch = Tensor(batch_n, 5 + C, S, S);
+        batch_gts.assign(static_cast<std::size_t>(batch_n), {});
+
+        struct ItemAug {
+            bool is_mosaic = false;
+            std::array<int, 4> sample_idx{0, 0, 0, 0};
+            std::array<bool, 4> flip_h{false, false, false, false};
+            float xc = 0.5f, yc = 0.5f;
+            float scale = 1.0f, tx = 0.0f, ty = 0.0f;
+            std::array<float, 3> rgb_gain{1.0f, 1.0f, 1.0f};
+            float contrast = 1.0f;
+        };
 
         thread_local std::mt19937 fallback_rng(42);
         std::mt19937& gen = rng ? *rng : fallback_rng;
         std::uniform_real_distribution<float> uni01(0.0f, 1.0f);
-        std::uniform_real_distribution<float> bright_dist(0.85f, 1.15f);
+        std::uniform_real_distribution<float> mosaic_c_dist(0.30f, 0.70f);
+        std::uniform_real_distribution<float> scale_dist(0.70f, 1.30f);
+        std::uniform_real_distribution<float> trans_dist(-0.15f, 0.15f);
+        std::uniform_real_distribution<float> jitter_dist(0.85f, 1.15f);
+        std::uniform_int_distribution<int> sample_dist(0, static_cast<int>(samples_.size()) - 1);
 
-        // Pre-sample augmentation params sequentially for exact determinism across thread counts.
-        std::vector<bool> flip_flags(static_cast<std::size_t>(batch_n), false);
-        std::vector<float> brightness_vals(static_cast<std::size_t>(batch_n), 1.0f);
-        if (augment) {
-            for (int ni = 0; ni < batch_n; ++ni) {
-                flip_flags[ni] = (uni01(gen) < 0.5f);
-                brightness_vals[ni] = bright_dist(gen);
+        // Pre-sample all random params sequentially for determinism across thread counts.
+        std::vector<ItemAug> plans(static_cast<std::size_t>(batch_n));
+        for (int ni = 0; ni < batch_n; ++ni) {
+            ItemAug& plan = plans[ni];
+            plan.sample_idx[0] = indices[ni];
+            if (!augment) continue;
+
+            plan.is_mosaic = use_mosaic && (samples_.size() >= 4) && (uni01(gen) < 0.5f);
+            for (int q = 0; q < 4; ++q) {
+                plan.flip_h[q] = (uni01(gen) < 0.5f);
+                if (q > 0 && plan.is_mosaic) {
+                    plan.sample_idx[q] = sample_dist(gen);
+                }
             }
+            if (plan.is_mosaic) {
+                plan.xc = mosaic_c_dist(gen);
+                plan.yc = mosaic_c_dist(gen);
+            } else {
+                plan.scale = scale_dist(gen);
+                plan.tx = trans_dist(gen);
+                plan.ty = trans_dist(gen);
+            }
+            for (int c = 0; c < 3; ++c) {
+                plan.rgb_gain[c] = jitter_dist(gen);
+            }
+            plan.contrast = jitter_dist(gen);
         }
 
         const std::size_t img_stride = static_cast<std::size_t>(3) * img_size * img_size;
+        constexpr float kPadVal = 114.0f / 255.0f;
+
         parallel_for(batch_n, [&](int ni) {
-            const int sample_idx = indices[ni];
-            assert(sample_idx >= 0 && static_cast<std::size_t>(sample_idx) < samples_.size());
-            const Sample& sample = samples_[sample_idx];
-
-            const bool flip_h = flip_flags[ni];
-            const float brightness = brightness_vals[ni];
-
+            const ItemAug& plan = plans[ni];
             float* dst_ptr = x_batch.data.data() + static_cast<std::size_t>(ni) * img_stride;
-            if (!load_image_nchw(sample.image_path, img_size, dst_ptr, flip_h, brightness)) {
-                assert(false && "Failed to load image");
+
+            if (!augment) {
+                const Sample& s = samples_[plan.sample_idx[0]];
+                if (!load_image_nchw(s.image_path, img_size, dst_ptr, false, 1.0f)) {
+                    assert(false && "Failed to load image");
+                    return;
+                }
+                batch_gts[ni] = s.boxes;
                 return;
             }
 
-            std::vector<float> best_area(static_cast<std::size_t>(S) * S, 0.0f);
-            for (const GroundTruthBox& raw_box : sample.boxes) {
-                const float cx = flip_h ? (1.0f - raw_box.cx) : raw_box.cx;
-                const float cy = raw_box.cy;
-                const float area = raw_box.w * raw_box.h;
+            if (plan.is_mosaic) {
+                const int xc_px = std::clamp(static_cast<int>(std::round(plan.xc * img_size)), 1, img_size - 1);
+                const int yc_px = std::clamp(static_cast<int>(std::round(plan.yc * img_size)), 1, img_size - 1);
+                const float xc_n = static_cast<float>(xc_px) / static_cast<float>(img_size);
+                const float yc_n = static_cast<float>(yc_px) / static_cast<float>(img_size);
 
-                const int col = std::clamp(static_cast<int>(cx * S), 0, S - 1);
-                const int row = std::clamp(static_cast<int>(cy * S), 0, S - 1);
-                const std::size_t cell_idx = static_cast<std::size_t>(row) * S + col;
+                const std::array<std::array<int, 4>, 4> wins{{
+                    {0, 0, xc_px, yc_px},
+                    {xc_px, 0, img_size, yc_px},
+                    {0, yc_px, xc_px, img_size},
+                    {xc_px, yc_px, img_size, img_size},
+                }};
+                const std::array<std::array<float, 4>, 4> rects{{
+                    {0.0f, 0.0f, xc_n, yc_n},
+                    {xc_n, 0.0f, 1.0f, yc_n},
+                    {0.0f, yc_n, xc_n, 1.0f},
+                    {xc_n, yc_n, 1.0f, 1.0f},
+                }};
 
-                // On cell collision, keep the larger box so prominent helmets aren't overwritten.
-                if (y_batch.at(ni, 4, row, col) > 0.5f && area <= best_area[cell_idx]) {
-                    continue;
+                for (int q = 0; q < 4; ++q) {
+                    const Sample& sq = samples_[plan.sample_idx[q]];
+                    blit_image_affine(sq.image_path, img_size, dst_ptr,
+                                      wins[q][0], wins[q][1], wins[q][2], wins[q][3],
+                                      rects[q][0], rects[q][1], rects[q][2], rects[q][3],
+                                      plan.flip_h[q], plan.rgb_gain, plan.contrast);
+                    transform_boxes_to_canvas(sq.boxes, plan.flip_h[q],
+                                              rects[q][0], rects[q][1], rects[q][2], rects[q][3],
+                                              rects[q][0], rects[q][1], rects[q][2], rects[q][3],
+                                              batch_gts[ni]);
                 }
-                best_area[cell_idx] = area;
+            } else {
+                std::fill_n(dst_ptr, img_stride, kPadVal);
+                const float mx1 = 0.5f - 0.5f * plan.scale + plan.tx;
+                const float my1 = 0.5f - 0.5f * plan.scale + plan.ty;
+                const float mx2 = 0.5f + 0.5f * plan.scale + plan.tx;
+                const float my2 = 0.5f + 0.5f * plan.scale + plan.ty;
 
-                const float tx = std::clamp(cx * S - static_cast<float>(col), 0.0f, 0.9999f);
-                const float ty = std::clamp(cy * S - static_cast<float>(row), 0.0f, 0.9999f);
-
-                y_batch.at(ni, 0, row, col) = tx;
-                y_batch.at(ni, 1, row, col) = ty;
-                y_batch.at(ni, 2, row, col) = raw_box.w;
-                y_batch.at(ni, 3, row, col) = raw_box.h;
-                y_batch.at(ni, 4, row, col) = 1.0f;
-                for (int k = 0; k < C; ++k) {
-                    y_batch.at(ni, 5 + k, row, col) = (k == raw_box.cls) ? 1.0f : 0.0f;
-                }
+                const Sample& s = samples_[plan.sample_idx[0]];
+                blit_image_affine(s.image_path, img_size, dst_ptr,
+                                  0, 0, img_size, img_size, mx1, my1, mx2, my2,
+                                  plan.flip_h[0], plan.rgb_gain, plan.contrast);
+                transform_boxes_to_canvas(s.boxes, plan.flip_h[0], mx1, my1, mx2, my2,
+                                          0.0f, 0.0f, 1.0f, 1.0f, batch_gts[ni]);
             }
         });
     }
