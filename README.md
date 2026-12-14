@@ -1,133 +1,112 @@
 # Motorbike helmet detection — HOG + SVM
 
-Project Machine Learning trên nhánh `feature/hog_svm`. C++23 tự cài resize, HOG,
-HSV/LBP, linear SVM, region proposals và NMS; dùng OpenMP, buffer liên tiếp và
-batch để chạy CPU. Không dùng OpenCV. libjpeg chỉ giải mã JPEG; Python/Pillow
-chuẩn bị dữ liệu và điều phối. Hybrid dùng PyTorch/torchvision cho CNN và autograd.
+Nhánh này giữ ba cấu hình, không dùng OpenCV:
 
-## Các baseline giữ lại
-
-| Baseline | Khoanh vùng → phân loại | Head F1 | mAP50 | Số box tối đa |
+| Cấu hình | Pipeline | Head F1 | mAP50 | Max box |
 |---|---|---:|---:|---:|
-| `improved` | Sliding HOG pyramid → HOG/SVM | 15.79% | 3.37% | 3 |
-| `roi` | Graph/region merging → HOG/SVM | 28.87% | 6.38% | 3 |
-| `enhanced` | ROI + head SVM theo kích thước → HOG/HSV/LBP SVM | 26.37% | 8.04% | 3 |
-| `hybrid` (HOG) | MobileNetV3-Small + head detector → HOG/SVM | 36.85% | 9.39% | Không giới hạn |
-| `hybrid` (rich) | Cùng head detector → HOG/HSV/LBP SVM | 36.85% | 11.39% | Không giới hạn |
+| Hybrid + HOG thuần | CNN khoanh đầu → spatial HOG/SVM | 36.85% | 9.39% | Không giới hạn |
+| ROI | Graph segmentation/region merging → HOG/SVM | 28.87% | 6.38% | 3 |
+| Sliding Window (`improved`) | HOG pyramid → head SVM → HOG/SVM | 15.79% | 3.37% | 3 |
 
-Cùng 688 ảnh test, 897 đầu. Hybrid có thể trả 0 hoặc nhiều box, không ép đủ box.
-Hybrid head train trên 5.924 ảnh; baseline cổ điển dùng subset ≤3 đầu (4.708 ảnh,
-riêng ROI lấy 1.600). Hybrid có pretrained ImageNet và khác chính sách cap.
-Test đã được xem ở các lượt trước, nhóm scene suy từ tên file chưa được xác minh;
-đây là so sánh thăm dò. Hybrid còn nhiều false positive, AP no-helmet thấp và
-localization chưa tốt. Không suy detection accuracy từ accuracy phân loại crop.
+Cùng 688 ảnh test, 897 đầu. Đây là test đã được xem ở các lượt trước, nhóm scene
+suy từ tên file chưa được xác minh. Hybrid dùng 5.924 ảnh train và pretrained
+ImageNet; hai baseline dùng subset ≤3 đầu (4.708 ảnh, riêng ROI lấy 1.600).
+Các phạm vi train và chính sách cap khác nhau. Xem [benchmark](reports/benchmark.md).
+Không xem accuracy phân loại crop là chất lượng detection; no-helmet và localization
+vẫn yếu. Không cấu hình nào bị ép phải trả đủ số box.
 
-Xem [bảng so sánh](reports/comparison.md), báo cáo
-[hybrid](reports/hybrid/report.pdf), [enhanced](reports/enhanced/report.pdf),
-[ROI](reports/roi/report.pdf), [sliding](reports/improved/report.pdf).
-Các PDF là kết quả đóng băng của từng lượt; hướng dẫn lệnh hiện hành nằm ở README này.
+C++23 tự cài HOG, resize, linear SVM, region proposals và NMS; dùng OpenMP và buffer
+liên tiếp. Python/Pillow chuẩn bị dữ liệu và điều phối. Hybrid dùng PyTorch/torchvision
+CPU cho MobileNetV3-Small và autograd; neck, target, loss, decoder và NMS tự cài.
+Hybrid thuần HOG chỉ trích đặc trưng từ grayscale, không chạy HSV/LBP hoặc đọc RGB ở tầng SVM.
 
 ## Cài đặt và build
 
-Linux, compiler hỗ trợ C++23 (đã kiểm tra GCC 16.2.1), CMake ≥3.25, OpenMP và libjpeg.
-Python 3.14 là môi trường hybrid đã kiểm tra; xem pin CPU trong
-`requirements-hybrid.txt` nếu dùng phiên bản Python khác.
+Cần CMake ≥3.25, compiler C++23 và OpenMP. Môi trường đã kiểm tra: GCC 16.2.1,
+Python 3.14. Dependencies hybrid CPU được pin trong `requirements-hybrid.txt`.
 
 ```bash
-sudo pacman -S --needed base-devel cmake libjpeg-turbo  # Arch Linux
-# Ubuntu/Debian: sudo apt install build-essential cmake libjpeg-dev
+sudo pacman -S --needed base-devel cmake  # Arch Linux
+# Ubuntu/Debian: sudo apt install build-essential cmake
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-# Chỉ cần khi dùng hybrid:
-.venv/bin/python -m pip install -r requirements-hybrid.txt
+.venv/bin/python -m pip install -r requirements-hybrid.txt  # Khi dùng hybrid
 ./scripts/build.sh
 ```
 
-Build mặc định dùng `-march=native` và HOG angle lookup như lượt train đã giữ.
-Binary chỉ dùng trên CPU tương thích. Khi cần binary portable, dùng CMake trực tiếp
-với `-DHELMET_NATIVE=OFF`; kiểm tra lại sai số/tốc độ trên máy đích.
+Script build dùng `-march=native` và HOG angle lookup như cấu hình đã giữ.
+Dùng CMake với `-DHELMET_NATIVE=OFF` nếu cần binary portable; kiểm tra lại trên CPU đích.
 
-## Predict bằng model có sẵn
+## Predict
 
-Trọng số nhỏ và config được lưu trong `models/`, clone repository là có thể predict;
-không cần dataset hay API key, hybrid không tải pretrained weights lúc predict.
-`pipeline.py predict` mặc định dùng enhanced.
+Trọng số trong `models/` đủ để predict, không cần dataset/API key hay tải pretrained
+weights lúc chạy. CLI mặc định chọn ROI. Mỗi lệnh ghi ảnh và JSON cùng tên.
 
 ```bash
 .venv/bin/python src/pipeline.py --threads 4 predict photo.jpg \
-  --models models/hybrid --output artifacts/hybrid_prediction.png
-.venv/bin/python src/train_hybrid.py --threads 4 predict --image photo.jpg \
-  --models models/hybrid --descriptor rich --output artifacts/hybrid_rich.png
+  --models models/hybrid --output artifacts/hybrid.png
 .venv/bin/python src/pipeline.py --threads 4 predict photo.jpg \
-  --models models/enhanced --output artifacts/enhanced_prediction.png
-# --models models/roi hoặc --models models/improved để đối chiếu.
+  --models models/roi --output artifacts/roi.png
+.venv/bin/python src/pipeline.py --threads 4 predict photo.jpg \
+  --models models/improved --output artifacts/sliding.png
 ```
 
-Mỗi lệnh ghi ảnh và JSON cùng tên. Nhãn: `1` helmet, `-1` no-helmet, `0` unknown.
-Khoanh vùng là head/helmet, chưa xác minh người đó có đang điều khiển xe hay không.
+Nhãn: `1` helmet, `-1` no-helmet, `0` unknown. Box là vùng đầu; chưa xác minh người đó
+có đang lái xe hay không. Hybrid có thể trả 0 hoặc nhiều box; ROI/Sliding trả 0–3.
 
 ## Dữ liệu, train và evaluate
 
-Dùng dataset Roboflow cũ `hello-og/helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn`,
-version 1. [Attribution](reports/hybrid/dataset_attribution.txt) và
-[proposal gốc](doc/motorbike_helmet_detection_proposal_HOGSVM.pdf).
-Ảnh đã được publisher stretch về 640×640, nhãn và nguồn ảnh còn nhiễu.
+Dataset cũ: `hello-og/helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn`,
+version 1, Roboflow. Xem [attribution](reports/hybrid/dataset_attribution.txt) và
+[proposal](doc/motorbike_helmet_detection_proposal_HOGSVM.pdf). Ảnh publisher đã stretch
+về 640×640; nhãn và nguồn ảnh còn nhiễu.
 
 ```bash
-cp .env.example .env  # Điền ROBOFLOW_API_KEY; không commit .env.
-.venv/bin/python src/download_data.py
+cp .env.example .env  # Chỉ khi chưa có .env; điền ROBOFLOW_API_KEY
+.venv/bin/python src/download_data.py  # Bỏ qua nếu dataset đã tồn tại
 .venv/bin/python scripts/prepare_data.py
-./scripts/train.sh hybrid       # Hoặc enhanced, roi, improved.
+./scripts/train.sh hybrid  # Hoặc roi, improved
 ```
 
-Nếu dataset đã tồn tại, bỏ qua bước download. Script chuẩn bị dùng split cố định ở
-`reports/data_audit/groups.csv`, kiểm tra manifest và tạo subset ≤3 đầu. Dữ liệu và
-cache giữ cục bộ trong `data/`, `artifacts/`; train có thể tạo nhiều GB feature cache.
-Hybrid train 12 epochs CPU, backbone frozen; checkpoint/head threshold/NMS chọn trên
-validation, sau đó chọn ngưỡng SVM trên proposals validation. HOG/SVM được giữ từ
-enhanced để tách ảnh hưởng của head detector. Trọng số runtime đã chọn nằm trong
-`models/`; các lần train mới chỉ ghi vào `artifacts/<baseline>/`, không ghi đè baseline.
-Checkpoint/cache cũ trước cleanup đã được bỏ khỏi working tree; lần train đầu tạo lại.
+Split cố định ở `reports/data_audit/groups.csv`. Trainer ghi vào `artifacts/`, không
+ghi đè `models/`; có thể tạo nhiều GB cache. Hybrid train head 12 epochs trên CPU,
+backbone frozen, chọn checkpoint và ngưỡng bằng validation. Classifier spatial HOG/SVM
+đã chọn từ lượt trước được giữ nguyên trong `models/hybrid/helmet_hog.svm`.
+Thư viện SVM C++ vẫn dùng để train các baseline cổ điển.
 
 ```bash
-# Chấm model hybrid đã giữ trên toàn bộ 847 test:
 .venv/bin/python src/pipeline.py --threads 4 evaluate --models models/hybrid \
   --data data/processed --output artifacts/evaluation_hybrid
-# Chấm classical trên cùng subset 688 test:
-.venv/bin/python src/pipeline.py --threads 4 evaluate --models models/enhanced \
-  --data data/processed_top3 --output artifacts/evaluation_enhanced
+.venv/bin/python src/pipeline.py --threads 4 evaluate --models models/roi \
+  --data data/processed_top3 --output artifacts/evaluation_roi
 ```
 
-Đổi `--models` sang `artifacts/<baseline>` để chấm model vừa train.
-Không tự chọn lại config bằng test. Để thử dữ liệu/split khác, dùng thư mục riêng và
-điều chỉnh các hằng DATA/RAW/OUT trong trainer; script hiện cố định protocol dataset cũ.
+Đổi `--models` sang `artifacts/<baseline>` để chấm lần train mới. Trainer hiện cố định
+protocol dataset cũ; đổi DATA/RAW/OUT và dùng thư mục riêng khi thử dataset/split khác.
 
-Kiểm chứng sau dọn: [cleanup_verification.json](reports/cleanup_verification.json).
+Kiểm chứng sau dọn: [branch_verification.json](reports/branch_verification.json).
 
-## Kiểm tra và bố cục
+## Kiểm tra và format
 
 ```bash
 ./scripts/tests.sh
 .venv/bin/python scripts/verify_baselines.py --metrics
-# So khớp inference 2 ảnh thật với predictions cũ, cần dataset local:
-.venv/bin/python scripts/verify_runtime.py
+.venv/bin/python scripts/verify_runtime.py --all-hog-scores  # Cần dữ liệu local
 .venv/bin/python scripts/report.py
-# Benchmark hybrid, cần dataset local; kết quả mới ghi vào artifacts/:
-.venv/bin/python scripts/benchmark_hybrid.py
+.venv/bin/python scripts/benchmark_hybrid.py  # Timing mới ghi vào artifacts/
+./scripts/format.sh  # Cần clang-format, rg và uv
 ```
 
-`verify_baselines.py` kiểm tra SHA-256 model/config/metrics và tính lại metrics từ
-predictions nén, không cần ảnh dataset hoặc PyTorch. `tests.sh` build và chạy CTest,
-Python tests; phần hybrid chạy thêm khi đã cài dependencies tùy chọn.
-`PYTHON=/path/to/python` và `BUILD_JOBS=2` có thể override trong các shell scripts.
+Format C++ theo `.clang-format`, Python theo `pyproject.toml`. `PYTHON` và `BUILD_JOBS`
+có thể override trong shell scripts. Kiểm tra hash/metrics không cần dataset hoặc PyTorch;
+kiểm tra hybrid chỉ chạy khi đã cài dependencies tương ứng.
 
-- `include/`, `src/`: thư viện C++ và pipeline dữ liệu/train/inference.
-- `models/`: chỉ trọng số runtime đã chọn, config và SHA-256.
-- `reports/`: bốn baseline, dự đoán test nén, split, bảng so sánh và kiểm chứng sau dọn.
-- `scripts/`: build, test, chuẩn bị dữ liệu, train, kiểm tra baseline và benchmark.
-- `tests/`: kiểm tra số học, geometry, features, SVM và hybrid.
-- `data/`, `.venv/`, `artifacts/`, `build/`: dữ liệu/môi trường/output cục bộ, Git bỏ qua.
+- `include/`, `src/`: thư viện C++ và dữ liệu/train/inference cho ba cấu hình.
+- `models/`: model runtime, config và SHA-256; không thay trọng số khi dọn.
+- `reports/`: metrics, predictions nén, PDF và benchmark lịch sử.
+- `scripts/`, `tests/`: các lệnh tái lập và kiểm tra.
+- `data/`, `artifacts/`, `build/`, `.venv/`, `.env`: giữ cục bộ, không đưa lên Git.
 
-Không giữ cascade/top1/attention reports, candidate models, cache nhiều vòng,
-ZIP đóng gói trùng lặp và các script báo cáo cũ trong working tree.
-Model và metrics đã chọn không được train lại khi dọn project.
+Các PDF và JSON latency cũ được giữ nguyên làm kết quả lịch sử, có thể đề cập các
+ablation đã bỏ. `reports/enhanced/benchmark.json` chỉ là timing tham chiếu được giữ;
+không còn model hoặc code enhanced. Markdown chỉ giữ README và kết quả benchmark.

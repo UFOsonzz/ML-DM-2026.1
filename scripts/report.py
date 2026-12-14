@@ -1,4 +1,5 @@
-"""Refresh the compact comparison from retained, frozen metrics."""
+"""Refresh the three retained benchmark rows from frozen metrics."""
+
 import json
 from pathlib import Path
 
@@ -6,25 +7,45 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    names = [('improved','Sliding HOG/SVM',3), ('roi','ROI + HOG/SVM',3),
-             ('enhanced','Enhanced ROI + HOG/HSV/LBP',3),
-             ('hybrid_hog','Neural head + HOG/SVM',0),
-             ('hybrid_rich','Neural head + HOG/HSV/LBP',0)]
-    text = ['# Frozen baseline comparison', '',
-            'Same 688 test images, 897 annotated heads. Test previously inspected; exploratory comparison.', '',
-            '| Model | Max boxes | Head precision | Head recall | Head F1 | mAP50 | mAP50:95 |',
-            '|---|---:|---:|---:|---:|---:|---:|']
-    for name, label, cap in names:
-        folder, suffix = ('hybrid','_'+name.removeprefix('hybrid_')) if name.startswith('hybrid_') else (name,'')
-        m = json.loads((ROOT/'reports'/folder/('metrics_test'+suffix+'.json')).read_text())
-        h = m['head']
-        text.append('| '+label+' | '+str(cap or 'unlimited')+' | '+' | '.join(f'{v:.2%}' for v in [h['precision'],h['recall'],h['f1'],m['map50'],m['map50_95']])+' |')
-    text += ['', 'Classical models train on the <=3-head subset (4,708 images; ROI uses 1,600). The neural head trains on all 5,924 train images with ImageNet pretraining. Output caps and training scope differ. Hybrid rich is a descriptor ablation, not a separately trained head.', '',
-             'Hybrid improves recall and mAP50 here, but no-helmet AP and localization at stricter IoU remain weak. Crop accuracy is not full-image detection accuracy.', '',
-             'Each baseline directory retains its original PDF, Markdown, examples, metrics and compressed test predictions. Historical reports refer to the original build/scripts and packaging; use the root README for current commands. No models were retrained during cleanup.', '']
-    (ROOT/'reports/comparison.md').write_text('\n'.join(text))
-    print('Saved reports/comparison.md')
+    models = [
+        ("improved", "Sliding Window + HOG/SVM", "", "3"),
+        ("roi", "ROI + HOG/SVM", "", "3"),
+        ("hybrid", "Hybrid + pure HOG/SVM", "_hog", "unlimited"),
+    ]
+    lines = [
+        "# Retained benchmarks",
+        "",
+        "Same 688 test images and 897 heads; previously inspected test, exploratory comparison.",
+        "",
+        "| Configuration | Max boxes | Head precision | Head recall | Head F1 | mAP50 | mAP50:95 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for folder, name, suffix, cap in models:
+        path = ROOT / "reports" / folder / ("metrics_test" + suffix + ".json")
+        metric = json.loads(path.read_text())
+        head = metric["head"]
+        values = [
+            head["precision"],
+            head["recall"],
+            head["f1"],
+            metric["map50"],
+            metric["map50_95"],
+        ]
+        lines.append(f"| {name} | {cap} | " + " | ".join(f"{v:.2%}" for v in values) + " |")
+    lines += [
+        "",
+        "Classical training uses the <=3-head subset (4,708 images; ROI samples 1,600). "
+        "Hybrid head training uses all 5,924 images and ImageNet pretraining. "
+        "The HOG classifier remains frozen; training scopes and output caps differ.",
+        "",
+        "No models were retrained during cleanup. Original PDFs and latency JSON files are "
+        "historical benchmark evidence; use README.md for current commands. "
+        "No-helmet AP and localization remain weak.",
+        "",
+    ]
+    (ROOT / "reports/benchmark.md").write_text("\n".join(lines))
+    print("Saved reports/benchmark.md")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

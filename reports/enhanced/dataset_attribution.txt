@@ -1,9 +1,0 @@
-Dataset: Helmet and Number Plate Detection for Motorbike Safety
-Publisher workspace: hello-og (Roboflow Universe)
-Source: https://universe.roboflow.com/hello-og/helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn
-Version: 1
-Publisher-declared license: CC BY 4.0
-License: https://creativecommons.org/licenses/by/4.0/
-Export metadata: 8,466 images, YOLOv8 annotations, auto-orientation, resize640x640 with stretching.
-Project processing: remove two exact duplicates; infer filename/source groups; preserve group split and restrict train/validation to at most three annotated heads per frame. No automatic semantic relabeling.
-These are dataset provenance statements, not claims about our model accuracy.

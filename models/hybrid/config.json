@@ -25,12 +25,6 @@
       "threshold": -0.03894449474999981,
       "macro_detection_f1": 0.13450739081908275,
       "map50": 0.04247346522747621
-    },
-    "rich": {
-      "descriptor": "rich",
-      "threshold": 0.2411298754000001,
-      "macro_detection_f1": 0.1532917711590683,
-      "map50": 0.05348460427063704
     }
   },
   "primary_descriptor": "hog",

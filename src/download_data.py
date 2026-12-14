@@ -1,4 +1,5 @@
 """Download the existing Roboflow YOLO source without the OpenCV-dependent SDK."""
+
 import argparse
 import hashlib
 import json
@@ -21,7 +22,10 @@ def extract_archive(archive, target):
     with zipfile.ZipFile(archive) as z:
         for member in z.infolist():
             resolved = (target / member.filename).resolve()
-            if not resolved.is_relative_to(target) or (member.external_attr >> 16) & 0o170000 == 0o120000:
+            if (
+                not resolved.is_relative_to(target)
+                or (member.external_attr >> 16) & 0o170000 == 0o120000
+            ):
                 raise ValueError("Unsafe ZIP member")
         z.extractall(target)
 
@@ -34,19 +38,25 @@ def fetch(url):
             return urlopen(url, timeout=120)
         except HTTPError as exc:
             if exc.code not in (429, 500, 502, 503, 504):
-                raise RuntimeError(f"Download HTTP {exc.code}; check access and dataset export") from None
-        except (URLError, TimeoutError):
+                raise RuntimeError(
+                    f"Download HTTP {exc.code}; check access and dataset export"
+                ) from None
+        except URLError, TimeoutError:
             pass
-        time.sleep(2 ** attempt)
+        time.sleep(2**attempt)
     raise RuntimeError("Download failed after four attempts")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--workspace", default="hello-og")
-    p.add_argument("--project", default="helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn")
+    p.add_argument(
+        "--project", default="helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn"
+    )
     p.add_argument("--version", type=int, default=1)
-    p.add_argument("--url", help="HTTPS YOLO ZIP export URL; prefer env DATASET_URL for secret URLs")
+    p.add_argument(
+        "--url", help="HTTPS YOLO ZIP export URL; prefer env DATASET_URL for secret URLs"
+    )
     p.add_argument("--zip", type=Path, help="Use a previously downloaded ZIP")
     p.add_argument("--output", type=Path, default=ROOT / "data/raw/hello-og-helmet-safety")
     args = p.parse_args()
@@ -58,7 +68,12 @@ def main():
         key = os.getenv("ROBOFLOW_API_KEY")
         if not key:
             p.error("Set ROBOFLOW_API_KEY in .env, DATASET_URL, or provide --zip")
-        endpoint = "https://api.roboflow.com/" + "/".join(map(lambda s: quote(str(s), safe=""), [args.workspace, args.project, args.version, "yolov8"]))
+        endpoint = "https://api.roboflow.com/" + "/".join(
+            map(
+                lambda s: quote(str(s), safe=""),
+                [args.workspace, args.project, args.version, "yolov8"],
+            )
+        )
         with fetch(endpoint + "?" + urlencode({"api_key": key})) as response:
             payload = json.load(response)
         url = payload.get("export", {}).get("link")
@@ -78,7 +93,17 @@ def main():
         extract_archive(archive, extracted)
         if not (extracted / "data.yaml").exists():
             p.error("Expected data.yaml at ZIP root")
-        (extracted / "download.json").write_text(json.dumps({"workspace": args.workspace, "project": args.project, "version": args.version, "sha256": digest}, indent=2))
+        (extracted / "download.json").write_text(
+            json.dumps(
+                {
+                    "workspace": args.workspace,
+                    "project": args.project,
+                    "version": args.version,
+                    "sha256": digest,
+                },
+                indent=2,
+            )
+        )
         extracted.rename(args.output)
     print(f"Dataset saved to {args.output}")
 

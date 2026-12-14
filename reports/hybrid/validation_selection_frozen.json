@@ -1,8 +1,9 @@
 {
-  "config_sha256": "66ae9a8ae1423a63dbdfa63445c775649d910e0fa0911ac93922fac323120eab",
+  "config_sha256": "dad0935a4f35242412f06c55f37f45cfe1f747f7d1400bcace22dec9f9a6e51f",
   "head_sha256": "32cf31369259ea47461415ad1049b7ac4dbed5ba17abab4305eccc1e441984e1",
   "hog_sha256": "3e36e3f2787583c2f9c8938a6a894660fe753b6028d5f7fa29acfbdcd049d043",
-  "rich_sha256": "16b7d00c01ef53910891a1d0689eabbdd2e72078b10cfd86c4ed42688b6877ae",
   "frozen_at_utc": "2026-12-13T06:44:59.035811+00:00",
-  "test_not_evaluated_in_selection": true
+  "test_not_evaluated_in_selection": true,
+  "original_config_sha256": "66ae9a8ae1423a63dbdfa63445c775649d910e0fa0911ac93922fac323120eab",
+  "scope": "HOG-only projection of the frozen experiment; head weights, HOG weights and thresholds unchanged."
 }
