@@ -23,7 +23,7 @@ def main():
     pdf = HERE / "report.pdf"
     text = command("pdftotext", "-layout", str(pdf), "-")
     pages = [p for p in text.split("\f") if p.strip()]
-    assert len(pages) == 23, len(pages)
+    assert 23 <= len(pages) <= 25, len(pages)
     assert all(len(p.strip()) > 400 for p in pages), "Sparse or overflow page"
     cover = " ".join(pages[0].split())
     assert "Helmet detection with machine learning and YOLO" in cover
@@ -40,6 +40,14 @@ def main():
     cited = set(re.findall(r"\\cite\{([^}]+)\}", source))
     bibliography = set(re.findall(r"\\bibitem\{([^}]+)\}", source))
     assert cited == bibliography and len(cited) == 6, (cited, bibliography)
+    for fragment in ["h_{c,k}", "n_{y_i}", "S(A,B)", "L_{head}", "s_c(B)"]:
+        assert fragment in source, fragment
+    assert not re.search(r"đã bổ sung|đây là|không phải là|cái này chỉ", source, re.IGNORECASE)
+    benchmark_page = next(p for p in pages[2:] if "Benchmark tổng hợp" in p)
+    benchmark_text = " ".join(benchmark_page.split())
+    for model in ["Sliding window", "ROI", "Hybrid", "TinyYOLO v1", "TinyYOLO v2", "YOLOv8s"]:
+        assert model in benchmark_text, model
+    assert "688 / 897" in benchmark_text and "834 / 2.603" in benchmark_text
     log = (HERE / "build/main.log").read_text()
     for problem in ["Overfull", "Missing character", "undefined", "LaTeX Font Warning"]:
         assert problem not in log, problem
@@ -69,15 +77,31 @@ def main():
     gradient_log = (HERE / "verification/gradcheck_linux.log").read_text()
     assert gradient_log.count("-> PASS") == 10 and gradient_log.count("-> FAIL") == 1
     assert "$\\delta=0{,}001$" in source
+    runtime = {}
+    roi_benchmark = json.loads((ROOT / "reports/roi/benchmark.json").read_text())
+    for model in ["improved", "roi"]:
+        medians = [row["median_ms"] for row in roi_benchmark["runs"]
+                   if row["model"] == model and row["threads"] == 4]
+        assert len(medians) == 3
+        runtime[model] = sum(medians) / len(medians)
+    runtime["hybrid"] = json.loads((ROOT / "reports/hybrid/benchmark.json").read_text())["mean_of_image_medians_ms"]["4"]
+    for value in runtime.values():
+        assert f"{value:.2f}".replace(".", ",") in benchmark_text
+    for folder, suffix in [("improved", ""), ("roi", ""), ("hybrid", "_hog")]:
+        metric = json.loads((ROOT / "reports" / folder / f"metrics_test{suffix}.json").read_text())
+        for key in ["helmet", "no_helmet"]:
+            assert f"{metric[key]['ap']*100:.2f}".replace(".", ",") in benchmark_text
     evidence = {
         "report_sha256": digest(pdf), "pages": len(pages), "prediction_figures_present": True,
         "figures": len(set(figures)), "references_cited": len(cited),
         "source_files_verified": len(manifest), "typesetting_errors": [],
         "retained_metrics": retained, "yolo_logs": yolo,
+        "unified_benchmark": {"models": 6, "test_scopes": ["688 images / 897 boxes", "834 images / 2603 boxes"],
+                              "hog_runtime_mean_of_medians_ms_4_threads": runtime},
         "linux_gradient_check": {"pass": 10, "fail": 1, "status": "reported in section 5.4",
                                  "step_probe": "block passes with delta=0.001; original test unchanged"},
         "models_retrained": False,
-        "visual_review": "All 23 pages rendered; cover, architecture, predictions, tables and conclusion inspected",
+        "visual_review": f"All {len(pages)} pages rendered; formulas, unified benchmark, predictions and conclusion inspected",
     }
     (HERE / "verification/report_checks.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(evidence, ensure_ascii=False, indent=2))

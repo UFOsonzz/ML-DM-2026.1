@@ -1,34 +1,64 @@
 \nextpage
 \section{Các mô hình HOG--SVM}
 \subsection{Sliding window + HOG--SVM}
-HOG mô tả phân bố hướng gradient, giúp biểu diễn đường biên của đầu và mũ~\cite{hog}. Ảnh xám được chia thành cell $8\times8$, mỗi cell có 9 bin hướng trên $[0,\pi)$. Các block $2\times2$ cell được chuẩn hóa L2-Hys để giảm ảnh hưởng độ tương phản. Một cửa sổ $64\times64$ tạo $7\times7\times(4\times9)=1.764$ đặc trưng.
+HOG biểu diễn đường biên của đầu và mũ bằng histogram hướng gradient~\cite{hog}. Với $g_x,g_y$ là sai phân ảnh xám theo hai trục, biên độ, hướng và histogram cell $c$ được tính bằng
+\begin{align*}
+m_p&=\sqrt{g_x^2+g_y^2},\qquad \theta_p=\operatorname{atan2}(g_y,g_x)\bmod\pi,\\
+h_{c,k}&=\sum_{p\in c}m_p\,\omega_k(\theta_p).
+\end{align*}
+Trọng số $\omega_k$ nội suy giữa hai bin hướng gần nhất. Histogram block $2\times2$ cell được chuẩn hóa L2, chặn ở 0,2 rồi chuẩn hóa lại (L2-Hys). Với cell $8\times8$, 9 bin và cửa sổ $64\times64$, vector HOG có $7\times7\times36=1.764$ chiều.
 
-SVM tuyến tính chấm điểm $s(\mathbf{x})=\mathbf{w}^{T}\mathbf{x}+b$. Bộ phân loại Head tách đầu khỏi nền; bộ thứ hai phân biệt helmet/no-helmet. Cài đặt dùng squared hinge loss có cân bằng lớp, tối ưu đối ngẫu theo từng tọa độ. Khi quét, HOG được tính một lần trên mỗi tầng pyramid và tái sử dụng block cho các cửa sổ. Ba tỉ lệ rộng/cao $0{,}4;0{,}65;1{,}0$ bao phủ các dáng đầu khác nhau. Hard-negative mining đưa các vùng nền bị nhận nhầm trở lại tập train; ngưỡng Head được chọn trên validation trước NMS và giới hạn ba box.
+SVM dùng score $s(\mathbf x)=\mathbf w^T\mathbf x+b$ và tối ưu squared hinge loss:
+\[
+\min_{\mathbf w,b}\ \frac{\|\mathbf w\|_2^2+b^2}{2}
++\sum_i C_i\max\!\left(0,1-y_i s(\mathbf x_i)\right)^2,
+\qquad C_i=\frac{Cn}{2n_{y_i}}.
+\]
+Với $y_i\in\{-1,+1\}$, $n$ là tổng số mẫu, $n_{y_i}$ là số mẫu lớp $y_i$; $C_i$ cân bằng hai lớp. SVM Head lọc cửa sổ, SVM thứ hai phân loại mũ. HOG được tái sử dụng trên pyramid; hard-negative mining đưa nền bị nhầm vào train. Ngưỡng Head chọn trên validation, sau NMS giữ tối đa ba box.
 
-\fig{sliding_predictions.pdf}{.52}{Sliding window: nhãn gốc bên trái, dự đoán bên phải. Xanh: helmet; đỏ: no-helmet; vàng: chưa chắc chắn.}
+\fig{sliding_predictions.pdf}{.76}{Sliding window: hàng trên là nhãn gốc, hàng dưới là dự đoán. Xanh: helmet; đỏ: no-helmet; vàng: chưa chắc chắn.}
 
-Trên 688 ảnh, Head $F_1$ đạt 15,79\%, mAP@0.5 hai lớp đạt 3,37\%. Nhiều cửa sổ chứa mảnh tóc, cây hoặc thân người vẫn có điểm cao. Giới hạn số box làm ảnh bớt rối nhưng không tạo thêm thông tin để phân biệt đầu với nền. Vì vậy, bước tiếp theo tập trung vào việc đề xuất vùng dựa trên cấu trúc ảnh.
+Head $F_1$ đạt 15,79\%, mAP@0.5 đạt 3,37\%. Tóc và nền nhiều cạnh dễ bị nhận nhầm. ROI đề xuất vùng theo cấu trúc ảnh trước khi phân loại.
 
 \nextpage
 \subsection{ROI + HOG--SVM}
-ROI được tạo bằng một thuật toán phân đoạn đồ thị và gộp vùng tự cài đặt. Ảnh RGB được thu nhỏ về cạnh dài tối đa 320 pixel. Mỗi pixel là một đỉnh; cạnh nối các pixel lân cận có trọng số là khoảng cách màu RGB. Union-find gộp thành phần theo ngưỡng thích nghi với kích thước vùng, chạy ở ba mức $k=40,120,300$ để tạo các mức phân đoạn.
+ROI dùng graph segmentation và region merging trên ảnh RGB có cạnh dài tối đa 320 pixel. Mỗi pixel là một đỉnh; cạnh lân cận có trọng số là khoảng cách màu RGB. Union-find gộp các thành phần theo độ đồng nhất nội vùng và kích thước, với ba mức $k=40,120,300$.
 
-Mỗi vùng lưu số pixel, hình chữ nhật bao quanh, histogram màu và tập vùng liền kề. Hàng đợi ưu tiên chọn cặp liền kề có độ tương đồng cao để gộp; tiêu chí gồm màu, kích thước và mức lấp đầy khung bao. Các vùng ở nhiều bước gộp đều được giữ làm ứng viên. Code bổ sung box có padding và box ở phần trên của vùng cao, sau đó lọc hình học và loại box trùng.
+Với hai vùng liền kề $A,B$, độ tương đồng để gộp tiếp là
+\begin{align*}
+S(A,B)={}&\frac13\sum_{j=1}^{24}\min(h_{A,j},h_{B,j})
++1-\frac{|A|+|B|}{N}\\
+&+1-\frac{|R_{AB}|-|A|-|B|}{N}.
+\end{align*}
+Ở đây $h$ là histogram 8 bin mỗi kênh RGB, chuẩn hóa theo số pixel; $N$ là diện tích ảnh và $R_{AB}$ là hình chữ nhật bao cả hai vùng. Ba thành phần lần lượt ưu tiên màu gần nhau, vùng nhỏ và khung bao ít khoảng trống. Hàng đợi ưu tiên chọn cặp có $S$ lớn nhất.
 
-Các box được ánh xạ về ảnh gốc, cắt ảnh xám $64\times64$, tính HOG và chấm hai SVM. Bộ Head của ROI học từ chính proposals, với 1.600 ảnh train và các vùng nền khó; bộ phân loại mũ được giữ cố định để quan sát ảnh hưởng của bước khoanh vùng.
+Box của các vùng qua nhiều bước gộp, box có padding và phần trên của vùng cao được dùng làm proposals. Sau lọc hình học, mỗi proposal được cắt về $64\times64$, trích HOG và chấm hai SVM. SVM Head học từ proposals của 1.600 ảnh train cùng các vùng nền khó; bộ phân loại mũ dùng cùng trọng số với sliding window.
 
-\fig{roi_predictions.pdf}{.49}{Kết quả dự đoán của ROI + HOG--SVM trên cùng ba ảnh.}
+\fig{roi_predictions.pdf}{.80}{Kết quả ROI + HOG--SVM. Hàng trên: nhãn gốc; hàng dưới: dự đoán.}
 
-Head $F_1$ tăng lên 28,87\%, mAP@0.5 đạt 6,38\%. Trên validation, proposals bao phủ 81,75\% đầu ở IoU 0,5 nhưng chỉ 34,48\% ở IoU 0,75, với trung bình gần 5.000 proposals/ảnh. Thuật toán gộp vùng còn thiếu ngữ nghĩa về đầu người; tìm nhiều vùng cũng làm tăng chi phí trích HOG. Điều này dẫn đến hướng dùng mạng học đặc trưng để khoanh vùng.
+Head $F_1$ đạt 28,87\%, mAP@0.5 đạt 6,38\%. Trên validation, proposals bao phủ 81,75\% đầu tại IoU 0,5 nhưng 34,48\% tại IoU 0,75, với trung bình gần 5.000 proposals/ảnh. Màu sắc và hình học còn dễ gộp đầu với nền; Hybrid dùng một head detector học từ dữ liệu để tạo proposals.
 
 \nextpage
 \subsection{Hybrid + HOG--SVM}
-Hybrid sử dụng backbone MobileNetV3-Small khởi tạo từ ImageNet và một head kiểu CenterNet để dự đoán tâm, kích thước và độ lệch của đầu. Backbone được giữ cố định, phần head được huấn luyện trên toàn bộ 5.924 ảnh train của giao thức HOG. Ảnh đầu vào có cạnh 384; các đỉnh heatmap qua lọc confidence và NMS trở thành vùng đầu ứng viên.
+Hybrid dùng backbone MobileNetV3-Small pretrained ImageNet và head kiểu CenterNet. Backbone được cố định; head học trên 5.924 ảnh train, với đầu vào cạnh 384. Mạng xuất heatmap $H$ và bốn giá trị regression tại mỗi vị trí grid. Với stride $s=4$, box tại đỉnh heatmap $(u,v)$ được giải mã trên ảnh đầu vào bằng
+\[
+c_x=s(u+\sigma(t_x)),\quad c_y=s(v+\sigma(t_y)),\quad
+w=s\exp(t_w),\quad h=s\exp(t_h).
+\]
+Trong đó $\sigma$ là sigmoid; $t_w,t_h$ dự đoán log kích thước theo grid. Loss huấn luyện gồm focal loss trên heatmap, Smooth L1 trên log kích thước và L1 trên offset:
+\[
+L_{head}=L_{focal}+L_{size}+L_{offset}.
+\]
+Các đỉnh vượt confidence 0,2 qua NMS 0,5 rồi được hoàn nguyên letterbox về ảnh gốc. Mỗi vùng đầu $B$ được crop, resize $64\times64$, trích spatial HOG và phân loại bằng
+\[
+s_c(B)=\mathbf w_c^T\operatorname{HOG}(I[B])+b_c,\qquad
+\hat y(B)=\begin{cases}
++1,&s_c(B)\geq\tau_c,\\
+-1,&s_c(B)<\tau_c.
+\end{cases}
+\]
+Nhãn $+1$ là helmet, $-1$ là no-helmet; $\tau_c$ được chọn trên validation. Số box phụ thuộc heatmap và NMS. PyTorch thực hiện bước khoanh đầu; C++ xử lý crop, HOG và SVM.
 
-Từng vùng được cắt về $64\times64$, trích HOG có nội suy theo vị trí cell và đưa vào SVM tuyến tính phân loại mũ. Cấu hình được giữ trong báo cáo dùng HOG thuần. Ngưỡng Head là 0,2, NMS 0,5; số box đầu ra phụ thuộc số vùng vượt ngưỡng. Phần khoanh vùng dùng PyTorch, còn crop, HOG và chấm SVM nằm trong C++.
+\fig{hybrid_predictions.pdf}{.80}{Kết quả Hybrid + HOG--SVM. Hàng trên: nhãn gốc; hàng dưới: dự đoán.}
 
-\fig{hybrid_predictions.pdf}{.47}{Kết quả dự đoán của Hybrid + HOG--SVM trên cùng ba ảnh.}
-
-Head recall đạt 51,84\%, cao hơn ROI, nhưng precision là 28,58\%. Head $F_1$ đạt 36,85\%; mAP@0.5 hai lớp đạt 9,39\%. AP của no-helmet chỉ đạt 0,69\%, cho thấy tăng khả năng tìm đầu chưa giải quyết được bước nhận dạng lớp. Trên crop đầu gán nhãn chuẩn, SVM dùng trong ROI có accuracy 65,77\%; khả năng phân loại cũng còn hạn chế ngay khi vị trí đã biết.
-
-Ba cấu hình cho thấy lỗi tích lũy qua nhiều tầng: bỏ sót proposal, crop sai hình học rồi phân loại sai. Đầu nhỏ còn bị mất chi tiết khi resize. Nhóm chuyển sang một object detector học đồng thời vị trí và lớp từ toàn ảnh, để đặc trưng được tối ưu trực tiếp theo mục tiêu phát hiện.
+Head recall đạt 51,84\%, precision 28,58\%, $F_1$ 36,85\%; mAP@0.5 hai lớp đạt 9,39\%. AP no-helmet là 0,69\%. Trên crop đầu gán nhãn chuẩn, SVM của ROI đạt accuracy 65,77\%. Cả định vị và phân loại đều còn hạn chế: proposal lệch làm crop mất thông tin, còn HOG khó tách mũ và tóc ở đầu nhỏ. YOLO học trực tiếp đặc trưng phục vụ cả vị trí lẫn lớp trên toàn ảnh.

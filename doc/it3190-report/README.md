@@ -1,6 +1,6 @@
 # Helmet detection with machine learning and YOLO
 
-Báo cáo IT3190 — Nhóm 4.
+Báo cáo IT3190 — Nhóm 4, 24 trang. Mục 2 trình bày công thức HOG–SVM, ROI và Hybrid; mục 6.4 tổng hợp benchmark detection và CPU của cả sáu cấu hình.
 
 `report.pdf` là bản báo cáo, biên soạn trên nhánh `report/it3190-group4` từ `main` (`476aabf`). Nguồn LaTeX ở `main.tex` và `chapters/`; bìa, khung đôi, logo và lề kế thừa template `bt3.zip` do người dùng cung cấp. Nội dung viết theo mã nguồn, checkpoint, log và prediction hiện có; không huấn luyện lại mô hình trong bước viết báo cáo.
 

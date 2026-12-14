@@ -54,16 +54,16 @@ def classical():
     ids = ["test/8a2828c4622023937f9c.pgm", "test/c5ff68e4062c2a5ed4ea.pgm",
            "test/81cd18d1d25727091470.pgm"]
     for (_, _, title), predictions, name in zip(configurations, datasets, ["sliding", "roi", "hybrid"]):
-        fig, axes = plt.subplots(3, 2, figsize=(8.8, 12.0))
+        fig, axes = plt.subplots(2, 3, figsize=(11.4, 7.5))
         for i, identity in enumerate(ids):
             row = index[identity]
             im = Image.open(source(RAW / row["source"])).convert("RGB")
             for j in range(2):
-                axes[i, j].imshow(im)
-                axes[i, j].axis("off")
-                axes[i, j].set_title("Nhãn gốc" if j == 0 else title, fontsize=10)
-            boxes(axes[i, 0], row["objects"])
-            boxes(axes[i, 1], predictions[identity])
+                axes[j, i].imshow(im)
+                axes[j, i].axis("off")
+                axes[j, i].set_title("Nhãn gốc" if j == 0 else title, fontsize=10)
+            boxes(axes[0, i], row["objects"])
+            boxes(axes[1, i], predictions[identity])
         fig.subplots_adjust(wspace=.02, hspace=.08)
         save(fig, name + "_predictions")
 

@@ -73,7 +73,7 @@ Trong Conv backward, mỗi chunk dùng buffer riêng cho $dW$, $db$ và gradient
 
 Một tối ưu bộ nhớ đáng chú ý là giữ kích thước đầu vào và ma trận im2col cần cho backward, tránh sao chép thêm toàn tensor đầu vào vào một cache riêng. Các buffer lớn được tái sử dụng theo shape. Trong nhánh HOG, OpenMP song song hóa theo ảnh/cửa sổ; histogram và block HOG lưu liên tiếp, bố cục cửa sổ được xác định bằng template và các hằng số biên dịch.
 
-Các số đo YOLO trong báo cáo được lưu trên Apple M5 Pro với Accelerate. Backend C++ di động cho phép chạy ở Linux, nhưng tốc độ của nó phụ thuộc bộ xử lý và phép nhân ma trận. Khảo sát số luồng trên chỉ mô tả cấu hình đo được; việc chọn số luồng trên máy triển khai cần đo lại bằng cùng batch và đầu vào.
+Benchmark YOLO được thực hiện trên Apple M5 Pro với Accelerate. Backend C++ hỗ trợ Linux; tốc độ phụ thuộc bộ xử lý và phép nhân ma trận. Số luồng phù hợp trên thiết bị triển khai cần được xác định bằng phép đo với cùng batch và đầu vào.
 
 \nextpage
 \subsection{Gradient checking}
@@ -105,8 +105,8 @@ Toàn mạng, cosine similarity & $0{,}99926$ & PASS\\
 
 Kiểm tra loss đa tầng cố định target objectness để sai phân số và backward cùng xét một hàm khả vi. Trong huấn luyện, target IoU được tách gradient. Ngưỡng kiểm tra ResBlock là 0,015, còn CIoU là 0,01.
 
-Trên backend C++ của Linux, bộ kiểm tra nguyên bản đạt 10/11 ca. Ca Conv--BN--Act--Pool không đạt với $\delta=0{,}005$, nhưng đạt khi thử $\delta=0{,}001$ (sai số tối đa 0,00220). Kết quả này cho thấy độ nhạy của kiểm tra sai phân theo bước nhiễu và backend, cần được kiểm soát khi đối chiếu các phép toán có điểm gãy như MaxPool và LeakyReLU.
+Trên backend C++ của Linux, bộ kiểm tra đạt 10/11 ca với tham số mặc định. Ca Conv--BN--Act--Pool không đạt với $\delta=0{,}005$, nhưng đạt khi thử $\delta=0{,}001$ (sai số tối đa 0,00220). Kết quả này cho thấy độ nhạy của kiểm tra sai phân theo bước nhiễu và backend, cần được kiểm soát khi đối chiếu các phép toán có điểm gãy như MaxPool và LeakyReLU.
 
-Trước khi train đầy đủ, thử nghiệm overfit 16 ảnh kiểm tra khả năng học của toàn chuỗi. Kết quả đã lưu của v1 đạt mAP@0.5 bằng 85,68\%; v2 đạt 99,91\% và recall 100\% trên nhóm ảnh đó. Khả năng khớp tập nhỏ là một bước chẩn đoán cài đặt; kết quả test đầy đủ được trình bày ở phần sau.
+Trước khi train đầy đủ, thử nghiệm overfit 16 ảnh kiểm tra khả năng học của toàn chuỗi. V1 đạt mAP@0.5 bằng 85,68\%; v2 đạt 99,91\% và recall 100\% trên nhóm ảnh đó.
 
 Các executable tách theo nhiệm vụ: \code{train} cập nhật tham số và chọn checkpoint; \code{eval} chạy forward, NMS và tính metric; \code{predict} ghi ảnh có khung. Cấu hình anchors và kích thước lưới được đọc từ checkpoint.

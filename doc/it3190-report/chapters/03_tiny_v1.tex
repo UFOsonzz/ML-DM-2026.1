@@ -1,7 +1,7 @@
 \nextpage
 \section{TinyYOLO v1}
 \subsection{Kiến trúc mạng}
-YOLO đặt việc dự đoán vị trí và lớp trong cùng một mạng chạy trên toàn ảnh~\cite{yolo}. Theo hướng đó, nhóm xây dựng TinyYOLO v1 với backbone CNN nhỏ và một prediction grid $10\times10$. Hai tên TinyYOLO v1 và v2 trong báo cáo chỉ các cấu hình do nhóm phát triển trong dự án; kiến trúc và siêu tham số được mô tả theo phần cài đặt tương ứng.
+YOLO đặt việc dự đoán vị trí và lớp trong cùng một mạng chạy trên toàn ảnh~\cite{yolo}. Theo hướng đó, nhóm xây dựng TinyYOLO v1 với backbone CNN nhỏ và một prediction grid $10\times10$. Nhóm phát triển v1 với kiến trúc single-scale; v2 sử dụng residual backbone và FPN để xử lý nhiều kích thước đầu.
 
 Ảnh RGB $320\times320$ đi qua năm khối downsampling. Mỗi khối gồm Conv $3\times3$, BatchNorm, LeakyReLU với hệ số âm 0,1 và MaxPool $2\times2$. Một khối convolution bổ sung tổng hợp ngữ cảnh trước tầng Conv $1\times1$ tạo đầu ra. Kiến trúc fully convolutional cho phép giữ quan hệ không gian giữa đặc trưng và các ô dự đoán.
 
@@ -24,7 +24,7 @@ Mỗi ô xuất $B=2$ box và $C=2$ điểm lớp dùng chung, tổng cộng $5B
 
 Nhãn được gán theo ô chứa tâm đầu. Trong một ô, box dự đoán có IoU cao nhất với nhãn được chọn chịu trách nhiệm học vị trí. Nếu nhiều nhãn cùng rơi vào ô, bộ mã hóa giữ nhãn có diện tích lớn hơn. Như vậy, hai box đầu ra cung cấp hai khả năng dự đoán cho một nhãn đã mã hóa, còn sức chứa nhãn vẫn bị giới hạn bởi lưới.
 
-Toàn mạng có 986.524 tham số, khoảng 1,1508 GFLOPs cho một lần forward ở đầu vào 320. Checkpoint gồm cấu hình, trọng số và thống kê chạy của BatchNorm, dung lượng 3,77 MiB. Cấu hình này tạo mốc ban đầu để kiểm chứng toàn bộ quá trình học bằng C++.
+Toàn mạng có 986.524 tham số, khoảng 1,1508 GFLOPs cho một lần forward ở đầu vào 320. Checkpoint gồm cấu hình, trọng số và thống kê chạy của BatchNorm, dung lượng 3,77 MiB.
 
 \nextpage
 \subsection{Loss function và cấu hình huấn luyện}
@@ -69,7 +69,7 @@ Khi inference, score của một box bằng tích objectness và điểm lớp l
 
 Các ảnh minh họa cho thấy v1 có thể nhận ra vùng đầu trong một số cảnh đơn giản, nhưng dễ bỏ sót hoặc khoanh lệch khi đầu nhỏ và xuất hiện sát nhau. Đầu ra lưới $10\times10$ tương ứng stride 32: mỗi ô đại diện một vùng $32\times32$ pixel. Nhiều đầu trong camera giao thông nhỏ hơn vùng này, trong khi các tầng pooling đã giảm đáng kể chi tiết vị trí.
 
-Thống kê gán nhãn cho thấy 2.727/18.377 box train (14,84\%) và 396/2.603 box test (15,21\%) trùng ô với một box khác tại lưới $10\times10$. Khi bộ mã hóa chỉ giữ một nhãn, các vật thể còn lại không tham gia huấn luyện định vị trong ô đó. Với lưới $20\times20$, số xung đột trên test giảm còn 143 box (5,49\%). Đây là cơ sở trực tiếp để tăng độ phân giải của đầu dự đoán.
+Thống kê gán nhãn cho thấy 2.727/18.377 box train (14,84\%) và 396/2.603 box test (15,21\%) trùng ô với một box khác tại lưới $10\times10$. Bộ mã hóa giữ một nhãn mỗi ô, khiến các vật thể còn lại bị mất target định vị. Với lưới $20\times20$, số xung đột trên test giảm còn 143 box (5,49\%). Lưới dự đoán có độ phân giải cao hơn giúp giảm loại xung đột này.
 
 \begin{table}[H]\centering\caption{Train loss và validation loss của TinyYOLO v1.}
 \begin{tabular}{lrr}
@@ -83,4 +83,4 @@ Validation loss & 6,6626 (epoch 8, thấp nhất) & 10,2009 (epoch 50)\\
 
 Train loss tiếp tục giảm trong khi validation loss tăng sau giai đoạn đầu, cho thấy khả năng khớp dữ liệu train không chuyển đầy đủ sang validation. MSE trên tọa độ cũng có thể giảm mà IoU của các đầu nhỏ vẫn thấp: cùng một độ lệch vài pixel tạo ảnh hưởng lớn hơn nhiều với một box nhỏ.
 
-Từ các quan sát này, v2 mở rộng đồng thời khả năng biểu diễn và cơ chế học: giữ đặc trưng độ phân giải cao, dự đoán nhiều kích thước bằng anchors, tối ưu trực tiếp theo IoU và đa dạng hóa ảnh huấn luyện. Các thay đổi được đánh giá như một cấu hình tổng thể.
+Từ các quan sát này, v2 mở rộng đồng thời khả năng biểu diễn và cơ chế học: giữ đặc trưng độ phân giải cao, dự đoán nhiều kích thước bằng anchors, tối ưu trực tiếp theo IoU và đa dạng hóa ảnh huấn luyện.

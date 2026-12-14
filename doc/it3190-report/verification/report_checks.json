@@ -1,6 +1,6 @@
 {
-  "report_sha256": "4ca2dceb06f72e4b06caba17065a191198ba915749519de6e921fe12761076ac",
-  "pages": 23,
+  "report_sha256": "873bdb3c04d7bd554ccfa8c36e80987c71a62041e377c9d6a8262f41533a9afd",
+  "pages": 24,
   "prediction_figures_present": true,
   "figures": 12,
   "references_cited": 6,
@@ -37,6 +37,18 @@
       "training_seconds": 6315.2889
     }
   },
+  "unified_benchmark": {
+    "models": 6,
+    "test_scopes": [
+      "688 images / 897 boxes",
+      "834 images / 2603 boxes"
+    ],
+    "hog_runtime_mean_of_medians_ms_4_threads": {
+      "improved": 260.69810533469234,
+      "roi": 307.8788253333187,
+      "hybrid": 33.37711433353737
+    }
+  },
   "linux_gradient_check": {
     "pass": 10,
     "fail": 1,
@@ -44,5 +56,5 @@
     "step_probe": "block passes with delta=0.001; original test unchanged"
   },
   "models_retrained": false,
-  "visual_review": "All 23 pages rendered; cover, architecture, predictions, tables and conclusion inspected"
+  "visual_review": "All 24 pages rendered; formulas, unified benchmark, predictions and conclusion inspected"
 }

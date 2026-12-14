@@ -71,7 +71,7 @@ v&=\frac{4}{\pi^2}\left(\arctan\frac{w_G}{h_G}-\arctan\frac{w_B}{h_B}\right)^2,\
 \end{align*}
 Ở đây $c$ là đường chéo của hình chữ nhật nhỏ nhất bao cả hai box. Số hạng khoảng cách tâm vẫn cung cấp tín hiệu khi hai box chưa chồng lên nhau; số hạng tỉ lệ hỗ trợ điều chỉnh hình dáng. Code tính đạo hàm giải tích theo $(c_x,c_y,w,h)$ rồi áp dụng chain rule qua bước giải mã sigmoid.
 
-Objectness của một positive dùng target bằng IoU hiện tại giữa dự đoán và nhãn, được tách khỏi nhánh gradient của target. Một khung khớp vị trí tốt sẽ được khuyến khích có điểm cao hơn khung chỉ xác định gần đúng vùng đầu. Ở đầu ra, bias objectness khởi tạo $-4{,}5$, tương ứng xác suất khoảng 1,1\%, để số lượng lớn ô nền không tạo confidence cao ngay từ đầu.
+Objectness của một positive dùng target bằng IoU hiện tại giữa dự đoán và nhãn, được tách khỏi nhánh gradient của target. Khung khớp vị trí tốt được khuyến khích có điểm cao hơn khung định vị lệch. Ở đầu ra, bias objectness khởi tạo $-4{,}5$, tương ứng xác suất khoảng 1,1\%, để số lượng lớn ô nền không tạo confidence cao ngay từ đầu.
 
 \begin{table}[H]\centering\caption{Trọng số và cách chuẩn hóa loss của TinyYOLO v2.}
 \begin{tabularx}{\linewidth}{Y Y}
@@ -89,11 +89,11 @@ Label smoothing & $\varepsilon=0{,}05$: target 0,975 và 0,025\\
 
 Việc chuẩn hóa riêng theo số positive giúp loss box và lớp không bị suy giảm khi phần lớn 6.300 slots là nền. Trọng số theo tầng và positive objectness điều chỉnh sự mất cân bằng giữa số ô âm và số ô dương. Các thành phần vẫn được ghi riêng trong CSV để theo dõi quá trình học.
 
-CIoU, objectness, gán anchor và FPN được thay đổi cùng nhau trong v2. Chênh lệch điểm cuối phản ánh hiệu quả của toàn bộ cấu hình; để xác định đóng góp riêng của từng thành phần cần các thí nghiệm loại bỏ từng cải tiến với cùng ngân sách huấn luyện.
+V2 được đánh giá theo cấu hình kết hợp FPN, anchors, CIoU và IoU-aware objectness. Đóng góp riêng của từng thành phần cần được khảo sát bằng ablation study với cùng dữ liệu và số epoch.
 
 \nextpage
 \subsection{Data augmentation và cấu hình huấn luyện}
-V1 chủ yếu học từ ảnh lật ngang và thay đổi độ sáng. V2 bổ sung các biến đổi làm thay đổi kích thước, vị trí và ngữ cảnh của đầu, nhằm tăng số tình huống xuất hiện của vật thể nhỏ trong quá trình train.
+Quá trình huấn luyện v2 dùng Mosaic, random scale/translate và thay đổi màu để đa dạng kích thước, vị trí và ngữ cảnh của đầu. Các biến đổi này tạo nhiều tình huống xuất hiện của vật thể nhỏ trong tập train.
 
 \begin{table}[H]\centering\caption{Cấu hình huấn luyện TinyYOLO v2.}
 \begin{tabularx}{\linewidth}{Y Y}
@@ -113,13 +113,13 @@ Lật ngang & Xác suất 0,5\\
 
 Mosaic ghép bốn ảnh lên cùng canvas. Mỗi box được co giãn, dịch chuyển và cắt theo vùng ảnh tương ứng; các box quá nhỏ sau cắt được lọc. Cảnh ghép tạo nhiều đầu và nền hơn trong một mẫu train. Random scale/translate còn thay đổi vị trí đầu trong ô, giúp mô hình ít phụ thuộc vào bố cục cố định. Các epoch cuối bỏ Mosaic để mô hình thích nghi trở lại với phân bố ảnh inference.
 
-Đầu vào C++ được nội suy song tuyến tính và ghi trực tiếp vào NCHW. Các biến đổi màu thực hiện trên pixel RGB trước khi đưa về $[0,1]$. Chỉ tập train áp dụng augmentation; validation và test dùng cùng phép resize xác định.
+Đầu vào C++ được nội suy song tuyến tính và ghi trực tiếp vào NCHW. Các biến đổi màu thực hiện trên pixel RGB trước khi đưa về $[0,1]$. Augmentation được áp dụng cho tập train; validation và test dùng cùng phép resize xác định.
 
 Trong warmup, learning rate tăng tuyến tính từ 10\% mức cực đại lên $10^{-3}$. Sau đó dùng cosine:
 \[
 \eta(t)=\eta_{\min}+\tfrac12(\eta_{\max}-\eta_{\min})
 \left[1+\cos\left(\pi\frac{t-T_w}{T-T_w}\right)\right],\qquad t\geq T_w.
 \]
-Bộ tối ưu AdamW cập nhật sau mỗi batch. Checkpoint tốt nhất được chọn theo validation mAP@0.5; patience kiểm soát dừng sớm khi chỉ số này không tăng. Lần chạy được lưu hoàn thành 80 epoch, chọn epoch 78 với validation mAP@0.5 bằng 76,22\%. Tổng thời gian train và validation là 6.315,29 giây trên CPU 12 luồng.
+Bộ tối ưu AdamW cập nhật sau mỗi batch. Checkpoint tốt nhất được chọn theo validation mAP@0.5; patience kiểm soát dừng sớm khi chỉ số này không tăng. Mô hình hoàn thành 80 epoch; checkpoint ở epoch 78 đạt validation mAP@0.5 cao nhất, bằng 76,22\%. Tổng thời gian train và validation là 6.315,29 giây trên CPU 12 luồng.
 
 Checkpoint v2 dùng magic \code{YOL2}, lưu kích thước ảnh, cấu hình anchors, các trọng số và running statistics của BatchNorm. Việc đóng gói cấu hình cùng trọng số giúp chương trình inference khôi phục đúng số tầng và cách giải mã.
