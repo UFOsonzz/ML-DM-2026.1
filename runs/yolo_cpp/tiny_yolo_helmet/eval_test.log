@@ -1,0 +1,8 @@
+
+=== EVAL RESULTS (test, n=834, params=986524) ===
+Precision : 0.3704
+Recall    : 0.4221
+mAP@0.5   : 0.3125
+  [0] helmet     | P=0.386 R=0.459 AP50=0.355
+  [1] no-helmet  | P=0.355 R=0.386 AP50=0.270
+Speed     : 3.34 ms/img (299.24 FPS)
