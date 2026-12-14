@@ -68,7 +68,7 @@ def main():
                 str(t): statistics.mean(r["median_ms"] for r in rows if r["threads"] == t)
                 for t in [1, 4]
             },
-            "scope": "Same three validation images as the retained hybrid benchmark; warm model, one warmup and five runs each. Includes JPEG decoding, Pillow letterbox, neural decode/NMS, temporary PGM write, C++ process startup and pure spatial HOG/SVM. Excludes rendering and Python imports. Historical latency also included unused RGB/HSV/LBP work; kept unchanged and not treated as the timing of this streamlined runtime. Not sustained FPS.",
+            "scope": "Same three validation images as the retained hybrid benchmark; warm model, one warmup and five runs each. Includes JPEG decoding, Pillow letterbox, neural decode/NMS, temporary PGM write, C++ process startup and pure spatial HOG/SVM. Excludes rendering and Python imports. Historical latency also included extra descriptor work; kept unchanged and not treated as the timing of this streamlined runtime. Not sustained FPS.",
         },
     )
 

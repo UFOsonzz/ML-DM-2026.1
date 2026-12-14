@@ -19,9 +19,9 @@
   },
   "training": "All 5924 original train images, including frames with >3 heads. Head labels collapsed to one object class; helmet labels never used by the neural loss. Frozen ImageNet MobileNetV3-Small backbone; self-implemented top-down neck and CenterNet-style heat/size/offset heads. Cached frozen features, no test features used in training.",
   "initialization": "torchvision MobileNet_V3_Small_Weights.IMAGENET1K_V1, not pretrained on this helmet dataset. External pretraining is additional data; its overlap with internet-derived test images has not been audited.",
-  "selection": "Checkpoint, head confidence and NMS IoU chosen on all 1693 original validation images. Frozen pure spatial-HOG SVM primary, frozen spatial-HOG+HSV+LBP secondary. SVM decision thresholds chosen on validation detections only. Configuration and hashes frozen before test.",
-  "classifier": "Existing C++ implementation and frozen enhanced classifiers, trained on 4708 old train frames. Both use spatial HOG64/cell8, normalized /7; rich additionally HSV and uniform LBP. Neural model outputs only head boxes and objectness, never helmet class.",
-  "comparison": "Compare predictions on the same 688 bounded test frames and all 847 original test frames. Report both unlimited hybrid and a diagnostic posthoc cap3 with the same frozen model/threshold. Old baselines retain their original cap3 and 4708-frame training subset, so training-data size and output policies differ.",
+  "selection": "Head checkpoint, confidence and NMS selected on 1693 validation images; pure-HOG SVM threshold selected on validation proposals.",
+  "classifier": "Frozen C++ spatial HOG64/cell8 SVM, trained on 4708 train frames; features normalized by 7. CNN predicts only head boxes/objectness.",
+  "comparison": "Hybrid + pure HOG, ROI and Sliding Window on the same 688 test images and all 847 original test images; training scopes and count caps differ.",
   "limits": "Inference can produce zero or many boxes; no count cap or top-k truncation. A fixed .01 heatmap decoding floor is an efficiency floor, followed by validation confidence threshold and NMS. Training uses original source-export 640x640 images; existing aspect stretch cannot be undone. Existing test was repeatedly inspected in earlier experiments, so comparison is exploratory, not a new independent holdout.",
   "scene_split_verified": false,
   "inferred_group_overlap": false,
@@ -33,5 +33,6 @@
     "mobilenet": "https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.mobilenet_v3_small.html",
     "centernet": "https://arxiv.org/abs/1904.07850"
   },
-  "implementation": "PyTorch/torchvision CPU for backbone and autograd; custom detector neck, targets, focal/regression loss, decoder and NumPy NMS. Backbone outputs round through float16 before the trainable neck in both cache and live inference. Contiguous minibatches shuffled as blocks each epoch to reduce HDD seeks; sorted hashed image names mix source groups. C++23 manual HOG/HSV/LBP/LinearSVM for classifying boxes; libjpeg codec only, no OpenCV."
+  "implementation": "PyTorch/torchvision CPU backbone and autograd; custom detection neck, targets, loss, decoder and NumPy NMS. Canonical float16 backbone features match training cache and inference. C++ implements HOG and linear SVM for grayscale proposals.",
+  "scope": "HOG-only projection of the recorded training protocol; weights, thresholds, split and evaluation results unchanged."
 }

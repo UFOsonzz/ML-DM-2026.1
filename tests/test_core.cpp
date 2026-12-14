@@ -1,6 +1,5 @@
 #include "detector.hpp"
 #include "features.hpp"
-#include "math.hpp"
 #include <filesystem>
 #include <iostream>
 #include <random>
@@ -12,12 +11,6 @@ void check(bool b, const char *s) {
 int main() try {
     static_assert(HeadLayout::dimensions == 1764);
     static_assert(HogLayout<128, 128>::dimensions == 8100);
-    image::RGBImage<2, 3> rgb{};
-    rgb[1][2] = {255, 128, 0};
-    auto enlarged = image::resize<4, 6>(rgb);
-    check(enlarged[3][5] == rgb[1][2], "resize mapping");
-    check(std::abs(image::convert_rgb_to_grey({255, 255, 255}) - 255) < 1e-3,
-          "grayscale precision");
     image::Gray flat(64, 64);
     auto zero = describe(flat);
     for (float v : zero)
@@ -146,31 +139,6 @@ int main() try {
                   bounded_nms[i].box.y == indexed[i].box.y &&
                   bounded_nms[i].head_score == indexed[i].head_score,
               "early-stop NMS preserves exact prefix");
-    Matrix<float, 35, 37> mx;
-    Matrix<float, 37, 39> my;
-    for (auto &v : mx.data)
-        v = float(rng() % 10);
-    for (auto &v : my.data)
-        v = float(rng() % 10);
-    auto prod = MatrixOperator<float>::mat_mul(mx, my);
-    auto tr = MatrixOperator<float>::transpose(mx);
-    for (int i = 0; i < 35; ++i)
-        for (int j = 0; j < 39; ++j) {
-            float s = 0;
-            for (int k = 0; k < 37; ++k)
-                s += mx[i][k] * my[k][j];
-            check(prod[i][j] == s, "tiled matmul");
-        }
-    for (int i = 0; i < 35; ++i)
-        for (int j = 0; j < 37; ++j)
-            check(tr[j][i] == mx[i][j], "rectangular transpose");
-    Matrix<float, 70, 71> large;
-    Matrix<float, 71, 72> other;
-    large.data.fill(1);
-    other.data.fill(2);
-    auto parallel = MatrixOperator<float>::mat_mul(large, other);
-    for (auto v : parallel.data)
-        check(v == 142, "parallel output ownership");
     FeatureData data;
     data.y = {1, -1};
     data.x.resize(2 * 1764, .25f);
@@ -179,7 +147,7 @@ int main() try {
     auto loaded = FeatureData::load(cache);
     std::filesystem::remove(cache);
     check(loaded.x == data.x && loaded.y == data.y, "feature cache roundtrip");
-    std::cout << "All numerical, geometry, SVM and matrix tests passed\n";
+    std::cout << "All HOG, geometry and SVM tests passed\n";
 } catch (const std::exception &e) {
     std::cerr << e.what() << '\n';
     return 1;

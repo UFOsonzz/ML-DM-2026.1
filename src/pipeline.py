@@ -13,7 +13,6 @@ import numpy as np
 from preprocess import overlap
 
 ROOT = Path(__file__).resolve().parents[1]
-DETECTION_CACHE = None
 
 
 def invoke(binary, *args):
@@ -82,62 +81,16 @@ def detections(
                 }
             )
         return result
-    cache = None
-    if DETECTION_CACHE is not None:
-        identity = hashlib.sha256()
-        for path in (binary, frame, head, classifier):
-            identity.update(hashlib.sha256(Path(path).read_bytes()).digest())
-        identity.update(f"{mode}:{threshold}".encode())
-        cache = DETECTION_CACHE / (identity.hexdigest() + ".json")
-        if cache.exists():
-            return sorted(json.loads(cache.read_text()), key=lambda d: -d["head_score"])[
-                : max_detections or None
-            ]
-    if DETECTION_CACHE is None:
-        text = invoke(binary, "detect", frame, head, classifier, mode, threshold)
-    else:
-        head_key = hashlib.sha256()
-        for path in (binary, frame, head):
-            head_key.update(hashlib.sha256(Path(path).read_bytes()).digest())
-        head_key.update(str(threshold).encode())
-        proposal = DETECTION_CACHE / (head_key.hexdigest() + ".proposals")
-        if not proposal.exists():
-            proposer = Path(binary).parent / "propose_cli"
-            if proposer.exists():
-                raw = invoke(proposer, frame, head, threshold)
-            else:
-                raw = invoke(binary, "detect", frame, head, head, "plain", threshold)
-            proposal.parent.mkdir(parents=True, exist_ok=True)
-            proposal.write_text(
-                "".join(" ".join(row.split()[:5]) + "\n" for row in raw.splitlines())
-            )
-        if mode == "plain" and Path(head).resolve() == Path(classifier).resolve():
-            text = "".join(line + " 0 0\n" for line in proposal.read_text().splitlines())
-        else:
-            text = invoke(binary, "rescore", frame, head, classifier, mode, proposal)
-    result = []
-    for row in text.splitlines():
-        values = list(map(float, row.split()))
-        result.append(
-            {
-                "box": values[:4],
-                "head_score": values[4],
-                "helmet_score": values[5],
-                "label": int(values[6]),
-            }
-        )
-    if cache is not None:
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps(result))
-    return sorted(result, key=lambda d: -d["head_score"])[: max_detections or None]
+    raise ValueError("Expected an ROI or sliding-window model configuration")
 
 
 def cached_features(binary, manifest, mode, head, directory):
+    if mode != "plain":
+        raise ValueError("Only plain HOG is supported")
     key = hashlib.sha256(
         Path(manifest).read_bytes()
         + str(Path(manifest).resolve()).encode()
         + mode.encode()
-        + (Path(head).read_bytes() if mode != "plain" else b"")
         + hashlib.sha256(Path(binary).read_bytes()).digest()
     ).hexdigest()
     directory.mkdir(parents=True, exist_ok=True)
@@ -304,8 +257,6 @@ def evaluate(records, predictions):
 
 
 def run_evaluation(args):
-    global DETECTION_CACHE
-    DETECTION_CACHE = args.output.resolve() / "detection_cache"
     data, models = args.data.resolve(), args.models.resolve()
     config = json.loads((models / "config.json").read_text())
     if config["dataset_sha256"] != hashlib.sha256((data / "dataset.json").read_bytes()).hexdigest():

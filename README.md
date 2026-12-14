@@ -107,6 +107,12 @@ kiểm tra hybrid chỉ chạy khi đã cài dependencies tương ứng.
 - `scripts/`, `tests/`: các lệnh tái lập và kiểm tra.
 - `data/`, `artifacts/`, `build/`, `.venv/`, `.env`: giữ cục bộ, không đưa lên Git.
 
-Các PDF và JSON latency cũ được giữ nguyên làm kết quả lịch sử, có thể đề cập các
-ablation đã bỏ. `reports/enhanced/benchmark.json` chỉ là timing tham chiếu được giữ;
-không còn model hoặc code enhanced. Markdown chỉ giữ README và kết quả benchmark.
+Các PDF và JSON latency của ba cấu hình được giữ làm benchmark lịch sử; có thể
+có phần so sánh với các lượt thử trước. Model và code chỉ còn ba pipeline ở trên.
+
+Các file thực thi và phụ thuộc chính:
+
+- Sliding Window: `src/improve.py`, `src/main.cpp`, `src/propose.cpp`, `include/detector.hpp`.
+- ROI: `src/train_roi.py`, `src/roi.cpp`, `include/region_proposal.hpp`.
+- Hybrid + HOG: `src/train_hybrid.py`, `src/head_network.py`, `src/hybrid_features.cpp`, `include/hybrid.hpp`.
+- Dùng chung: `src/pipeline.py`, dữ liệu/download/preprocess/audit, HOG/SVM và image I/O.

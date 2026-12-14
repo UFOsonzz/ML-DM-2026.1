@@ -1,35 +1,5 @@
 #pragma once
 namespace image {
-template <std::size_t NN, std::size_t NM, std::size_t N, std::size_t M>
-[[nodiscard]] RGBImage<NN, NM> resize(const RGBImage<N, M> &src) {
-    static_assert(NN && NM && N && M);
-    RGBImage<NN, NM> out{};
-    constexpr auto columns = [] {
-        std::array<std::size_t, NM> a{};
-        for (std::size_t x = 0; x < NM; ++x)
-            a[x] = x * M / NM;
-        return a;
-    }();
-    for (std::size_t y = 0; y < NN; ++y)
-        for (std::size_t x = 0; x < NM; ++x)
-            out[y][x] = src[y * N / NN][columns[x]];
-    return out;
-}
-template <std::size_t N, std::size_t M>
-[[nodiscard]] GreyImage<N, M> convert_rgb_to_grey_img(const RGBImage<N, M> &src) noexcept {
-    GreyImage<N, M> out{};
-    for (std::size_t y = 0; y < N; ++y)
-        for (std::size_t x = 0; x < M; ++x)
-            out[y][x] = convert_rgb_to_grey(src[y][x]);
-    return out;
-}
-template <std::size_t N, std::size_t M> void print_image(const RGBImage<N, M> &src) {
-    for (const auto &row : src) {
-        for (const auto &p : row)
-            std::printf("\033[38;2;%d;%d;%dm0\033[0m", p[0], p[1], p[2]);
-        std::puts("");
-    }
-}
 inline Gray read_pgm(const std::string &path) {
     std::ifstream f(path, std::ios::binary);
     auto token = [&]() {

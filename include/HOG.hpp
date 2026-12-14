@@ -27,19 +27,4 @@ template <class Layout = HeadLayout> auto describe(const image::Gray &image) {
     return HogGrid<Layout>(image).window(0, 0);
 }
 }
-class HOG {
-  public:
-    static HOG &get_instance() {
-        static HOG instance;
-        return instance;
-    }
-    template <std::size_t N, std::size_t M, std::size_t B>
-    auto run_hog(const image::RGBImage<N, M> &src) const {
-        image::Gray gray(M, N);
-        for (std::size_t y = 0; y < N; ++y)
-            for (std::size_t x = 0; x < M; ++x)
-                gray(y, x) = image::convert_rgb_to_grey(src[y][x]);
-        return helmet::describe<helmet::HogLayout<M, N, 8, B>>(gray);
-    }
-};
 #include "detail/HOG.tpp"
