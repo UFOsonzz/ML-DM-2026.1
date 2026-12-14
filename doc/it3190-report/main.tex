@@ -1,0 +1,100 @@
+\documentclass[12pt,a4paper,twoside]{report}
+\RequirePackage{fix-cm}
+\usepackage{fontspec}
+\setmainfont{Liberation Serif}
+\setsansfont{DejaVu Sans}
+\setmonofont[Scale=.85]{DejaVu Sans Mono}
+\usepackage{geometry}
+\geometry{top=2cm,bottom=2cm,inner=3cm,outer=2cm,headheight=15pt}
+\usepackage{graphicx,float,booktabs,tabularx,array,amsmath,amssymb}
+\usepackage{enumitem,titlesec,tikz,xcolor,fancyhdr,caption,microtype}
+\usetikzlibrary{calc,arrows.meta,positioning}
+\usepackage[unicode,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\hypersetup{pdftitle={Phát hiện mũ bảo hiểm: HOG-SVM và TinyYOLO},
+ pdfauthor={Nhóm 4 -- IT3190},pdfsubject={Nhập môn Học máy và Khai phá dữ liệu}}
+\graphicspath{{figures/}}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thefigure}{\arabic{figure}}
+\renewcommand{\thetable}{\arabic{table}}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\titleformat{\section}{\Large\bfseries}{\thesection.}{.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection.}{.6em}{}
+\titlespacing*{\section}{0pt}{0pt}{12pt}
+\titlespacing*{\subsection}{0pt}{9pt}{8pt}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{5pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{9pt}
+\setlength{\emergencystretch}{2em}
+\setlist[itemize]{itemsep=3pt,topsep=4pt,leftmargin=1.5em}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt,leftmargin=1.6em}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small\detokenize{#1}}}
+\newcommand{\fig}[3]{\begin{figure}[H]\centering\includegraphics[width=#2\linewidth]{#1}\caption{#3}\end{figure}}
+\newcommand{\nextpage}{\clearpage}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\small IT3190 · Nhóm 4}
+\fancyhead[LO,RE]{\small Phát hiện mũ bảo hiểm}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{.3pt}
+\raggedbottom
+
+\begin{document}
+\fontsize{13pt}{17pt}\selectfont
+\begin{titlepage}
+\begin{tikzpicture}[overlay,remember picture]
+\draw[line width=1pt] ($(current page.north west)+(2.5cm,-1.5cm)$) rectangle ($(current page.south east)+(-1.5cm,1.5cm)$);
+\draw[line width=2pt] ($(current page.north west)+(2.6cm,-1.6cm)$) rectangle ($(current page.south east)+(-1.6cm,1.6cm)$);
+\end{tikzpicture}
+\begin{center}
+{\fontsize{14pt}{17pt}\selectfont\textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\
+{\fontsize{13pt}{17pt}\selectfont\textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}}\\[.3cm]
+\rule{8cm}{.8pt}\\[.9cm]
+\includegraphics[width=2.8cm]{logo_bk.png}\\[.8cm]
+{\fontsize{20pt}{24pt}\selectfont\textbf{BÁO CÁO BÀI TẬP LỚN}}\\[.5cm]
+{\fontsize{15pt}{19pt}\selectfont\textbf{IT3190 -- NHẬP MÔN HỌC MÁY\\VÀ KHAI PHÁ DỮ LIỆU}}\\[.7cm]
+{\fontsize{18pt}{23pt}\selectfont\textbf{PHÁT HIỆN MŨ BẢO HIỂM\\BẰNG HOG--SVM VÀ TINYYOLO}}\\[.8cm]
+\begin{tabular}{@{}ll@{}}
+\textbf{Giảng viên hướng dẫn:} & PGS. TS Thân Quang Khoát\\[.3cm]
+\textbf{Nhóm thực hiện:} & Nhóm 4
+\end{tabular}\\[.6cm]
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Họ và tên} & \textbf{Mã số sinh viên}\\
+\midrule
+Trần Lê Ngọc Tâm & 202416346\\[.15cm]
+Nguyễn Phong & 202400066\\[.15cm]
+Bùi Tuấn Đạt & 202400096\\[.15cm]
+Nguyễn Hồng Đạt & 202416153\\
+\bottomrule
+\end{tabular}
+\vfill
+\textbf{HÀ NỘI, 12/2026}
+\end{center}
+\end{titlepage}
+
+\thispagestyle{empty}
+\begingroup
+\fontsize{11pt}{13pt}\selectfont
+\setlength{\parskip}{0pt}
+\tableofcontents
+\thispagestyle{empty}
+\endgroup
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/01_problem}
+\input{chapters/02_classical}
+\input{chapters/03_tiny_v1}
+\input{chapters/04_tiny_v2}
+\input{chapters/05_implementation}
+\input{chapters/06_experiments}
+\input{chapters/07_conclusion}
+\end{document}

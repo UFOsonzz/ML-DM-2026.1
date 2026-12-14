@@ -1,0 +1,125 @@
+\nextpage
+\section{TinyYOLO v2: phát hiện đa tỉ lệ}
+\subsection{Backbone residual và FPN ba tầng}
+TinyYOLO v2 giữ đầu vào $320\times320$ và dùng các khối residual ở ba độ phân giải. Mỗi ResBlock tính $y=\operatorname{LeakyReLU}(F(x)+x)$, trong đó $F$ gồm hai tích chập $3\times3$ có BatchNorm. Nhánh cộng trực tiếp giúp gradient truyền qua các tầng, đồng thời duy trì đặc trưng từ đầu vào của khối.
+
+Neck dùng cấu trúc top-down và các kết nối ngang theo ý tưởng FPN~\cite{fpn}. Đặc trưng sâu được giảm số kênh bằng Conv $1\times1$, upsample hai lần rồi nối với đặc trưng có độ phân giải cao hơn. Conv $3\times3$ sau concat trộn thông tin ngữ cảnh và vị trí. Ba head cùng dự đoán vị trí, objectness và hai lớp.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=10mm and 18mm,>=Stealth,
+ b/.style={draw,rounded corners,align=center,font=\small,minimum width=29mm,minimum height=12mm},
+ h/.style={b,fill=green!8}]
+\node[b] (p3) {Backbone P3\\$64\times40\times40$};
+\node[b,below=of p3] (p4) {Backbone P4\\$128\times20\times20$};
+\node[b,below=of p4] (p5) {Backbone P5\\$256\times10\times10$};
+\node[b,right=of p5] (f5) {Conv $3\times3$\\$256\times10\times10$};
+\node[b,right=of p4] (f4) {Concat + Conv\\$128\times20\times20$};
+\node[b,right=of p3] (f3) {Concat + Conv\\$64\times40\times40$};
+\node[h,right=of f3] (h3) {Head P3\\$21\times40\times40$};
+\node[h,right=of f4] (h4) {Head P4\\$21\times20\times20$};
+\node[h,right=of f5] (h5) {Head P5\\$21\times10\times10$};
+\draw[->] (p3)--(p4);\draw[->] (p4)--(p5);
+\draw[->] (p5)--(f5);\draw[->] (p4)--(f4);\draw[->] (p3)--(f3);
+\draw[->] (p5.north east) -- node[above,sloped,font=\scriptsize]{Conv $1\times1$ + up} (f4.south west);
+\draw[->] (f4)--node[right,font=\scriptsize]{Conv $1\times1$ + up}(f3);
+\draw[->] (f3)--(h3);\draw[->] (f4)--(h4);\draw[->] (f5)--(h5);
+\end{tikzpicture}
+\caption{Luồng đặc trưng TinyYOLO v2; kích thước bỏ qua chiều batch. Mỗi head có ba anchors, mỗi anchor xuất bảy giá trị.}
+\end{figure}
+
+P3 có stride 8 nên giữ được thông tin định vị tốt hơn cho đầu nhỏ; P4 và P5 cung cấp hai mức cho vật thể vừa và lớn. Tổng số vị trí anchor trước lọc là $3(40^2+20^2+10^2)=6.300$ trên mỗi ảnh. Dự đoán ở nhiều tầng được hợp nhất rồi NMS theo lớp.
+
+Mạng có 2.953.359 tham số, khoảng 1,9965 GFLOPs và checkpoint 11,28 MiB. Số tham số tăng khoảng ba lần so với v1, trong khi phép toán forward tăng khoảng 1,73 lần. Việc phân bố các nhánh ở nhiều độ phân giải giúp mở rộng đầu dự đoán trong một mô hình vẫn đủ nhỏ để huấn luyện trên CPU.
+
+\nextpage
+\subsection{Anchors và gán nhãn theo kích thước}
+Chín anchors được xác định bằng K-means trên kích thước box train, rồi chia thành ba nhóm theo tỉ lệ. Chúng biểu diễn chiều rộng và chiều cao chuẩn hóa theo ảnh. Những anchor nhỏ nhất đi với P3; P5 chứa cả anchor cho các ảnh chụp sát đầu.
+
+\begin{table}[H]\centering\caption{Anchors của v2, quy đổi sang pixel ở đầu vào 320.}
+\begin{tabular}{clll}
+\toprule
+Tầng & Anchor 1 & Anchor 2 & Anchor 3\\
+\midrule
+P3, stride 8 & $3{,}01\times5{,}98$ & $4{,}99\times9{,}98$ & $7{,}49\times14{,}50$\\
+P4, stride 16 & $11{,}01\times22{,}24$ & $13{,}76\times31{,}49$ & $24{,}00\times32{,}51$\\
+P5, stride 32 & $18{,}50\times43{,}01$ & $47{,}49\times56{,}64$ & $186{,}02\times207{,}01$\\
+\bottomrule
+\end{tabular}\end{table}
+\fig{anchors.pdf}{.80}{Phân bố chiều rộng, chiều cao box train và chín anchors. Hai trục dùng thang log để thấy rõ vùng kích thước nhỏ.}
+
+Một nhãn $(w,h)$ được ghép với anchor $(a_w,a_h)$ khi
+\[
+\max(w/a_w,a_w/w)<4,\qquad \max(h/a_h,a_h/h)<4.
+\]
+Mỗi nhãn có thể nhận nhiều anchor phù hợp ở nhiều tầng. Nếu không anchor nào vượt điều kiện, code dùng anchor có shape-IoU cao nhất. Khi hai nhãn tranh cùng ô và cùng anchor, nhãn khớp kích thước anchor tốt hơn được giữ. Báo cáo kỹ thuật ghi nhận 56/2.603 box test bị xung đột trong cơ chế đa tầng (2,15\%), thấp hơn rõ rệt mức 15,21\% ở v1.
+
+Với ô $(i,j)$ trên lưới cạnh $S$, mô hình giải mã
+\begin{align*}
+c_x&=\frac{j+2\sigma(t_x)-0{,}5}{S}, &
+c_y&=\frac{i+2\sigma(t_y)-0{,}5}{S},\\
+w&=a_w[2\sigma(t_w)]^2, & h&=a_h[2\sigma(t_h)]^2.
+\end{align*}
+Khoảng dự đoán tâm mở rộng qua biên ô; kích thước được học quanh anchor thay vì toàn miền kích thước ảnh. Các công thức được dùng thống nhất trong loss và giải mã suy luận.
+
+\nextpage
+\subsection{CIoU và objectness gắn với chất lượng khung}
+V2 dùng Complete IoU để tính đồng thời độ chồng lấp, khoảng cách tâm và chênh lệch tỉ lệ khung~\cite{ciou}. Với dự đoán $B$ và nhãn $G$:
+\begin{align*}
+L_{\mathrm{CIoU}}&=1-\operatorname{IoU}(B,G)+\frac{\rho^2(\mathbf b,\mathbf g)}{c^2}+\alpha v,\\
+v&=\frac{4}{\pi^2}\left(\arctan\frac{w_G}{h_G}-\arctan\frac{w_B}{h_B}\right)^2,\qquad
+\alpha=\frac{v}{1-\operatorname{IoU}+v+\epsilon}.
+\end{align*}
+Ở đây $c$ là đường chéo của hình chữ nhật nhỏ nhất bao cả hai box. Số hạng khoảng cách tâm vẫn cung cấp tín hiệu khi hai box chưa chồng lên nhau; số hạng tỉ lệ hỗ trợ điều chỉnh hình dáng. Code tính đạo hàm giải tích theo $(c_x,c_y,w,h)$ rồi áp dụng chain rule qua bước giải mã sigmoid.
+
+Objectness của một positive dùng target bằng IoU hiện tại giữa dự đoán và nhãn, được tách khỏi nhánh gradient của target. Một khung khớp vị trí tốt sẽ được khuyến khích có điểm cao hơn khung chỉ xác định gần đúng vùng đầu. Ở đầu ra, bias objectness khởi tạo $-4{,}5$, tương ứng xác suất khoảng 1,1\%, để số lượng lớn ô nền không tạo confidence cao ngay từ đầu.
+
+\begin{table}[H]\centering\caption{Các trọng số và phép chuẩn hóa loss trong mã v2.}
+\begin{tabularx}{\linewidth}{Y Y}
+\toprule
+Thành phần & Thiết lập\\
+\midrule
+Box: tổng CIoU positive & Hệ số 3; chia cho tổng số positive slots\\
+Phân loại BCE & Hệ số 1; chia cho tổng số positive slots\\
+Objectness BCE & Hệ số 20; chuẩn hóa theo số slots từng tầng\\
+Cân bằng P3 / P4 / P5 & $4{,}0\;/\;1{,}0\;/\;0{,}4$\\
+Trọng số positive objectness & Nhân thêm 10\\
+Label smoothing & $\varepsilon=0{,}05$: target 0,975 và 0,025\\
+\bottomrule
+\end{tabularx}\end{table}
+
+Việc chuẩn hóa riêng theo số positive giúp loss box và lớp không bị suy giảm khi phần lớn 6.300 slots là nền. Trọng số theo tầng và positive objectness điều chỉnh sự mất cân bằng giữa số ô âm và số ô dương. Các thành phần vẫn được ghi riêng trong CSV để theo dõi quá trình học.
+
+CIoU, objectness, gán anchor và FPN được thay đổi cùng nhau trong v2. Chênh lệch điểm cuối phản ánh hiệu quả của toàn bộ cấu hình; để xác định đóng góp riêng của từng thành phần cần các thí nghiệm loại bỏ từng cải tiến với cùng ngân sách huấn luyện.
+
+\nextpage
+\subsection{Tăng cường dữ liệu và lịch học}
+V1 chủ yếu học từ ảnh lật ngang và thay đổi độ sáng. V2 bổ sung các biến đổi làm thay đổi kích thước, vị trí và ngữ cảnh của đầu, nhằm tăng số tình huống xuất hiện của vật thể nhỏ trong quá trình train.
+
+\begin{table}[H]\centering\caption{Thiết lập huấn luyện của v2.}
+\begin{tabularx}{\linewidth}{Y Y}
+\toprule
+Thuộc tính & Giá trị\\
+\midrule
+Epoch / batch / seed & 80 / 16 / 0\\
+Learning rate cực đại / cực tiểu & $10^{-3}$ / $10^{-5}$\\
+Warmup / patience & 3 epoch / 20 epoch\\
+Weight decay / clipping & $10^{-3}$ / chuẩn gradient tối đa 5\\
+Mosaic & Xác suất 0,5; tắt trong 10 epoch cuối\\
+Scale / translate & $[0{,}70;1{,}30]$ / $\pm0{,}15$\\
+RGB gain / contrast & $[0{,}85;1{,}15]$\\
+Lật ngang & Xác suất 0,5\\
+\bottomrule
+\end{tabularx}\end{table}
+
+Mosaic ghép bốn ảnh lên cùng canvas. Mỗi box được co giãn, dịch chuyển và cắt theo vùng ảnh tương ứng; các box quá nhỏ sau cắt được lọc. Cảnh ghép tạo nhiều đầu và nền hơn trong một mẫu train. Random scale/translate còn thay đổi vị trí đầu trong ô, giúp mô hình ít phụ thuộc vào bố cục cố định. Các epoch cuối bỏ Mosaic để mô hình thích nghi trở lại với phân bố ảnh suy luận.
+
+Đầu vào C++ được nội suy song tuyến tính và ghi trực tiếp vào NCHW. Các biến đổi màu thực hiện trên pixel RGB trước khi đưa về $[0,1]$. Chỉ tập train áp dụng augmentation; validation và test dùng cùng phép resize xác định.
+
+Trong warmup, learning rate tăng tuyến tính từ 10\% mức cực đại lên $10^{-3}$. Sau đó dùng cosine:
+\[
+\eta(t)=\eta_{\min}+\tfrac12(\eta_{\max}-\eta_{\min})
+\left[1+\cos\left(\pi\frac{t-T_w}{T-T_w}\right)\right],\qquad t\geq T_w.
+\]
+Bộ tối ưu AdamW cập nhật sau mỗi batch. Checkpoint tốt nhất được chọn theo validation mAP@0.5; patience kiểm soát dừng sớm khi chỉ số này không tăng. Lần chạy được lưu hoàn thành 80 epoch, chọn epoch 78 với validation mAP@0.5 bằng 76,22\%. Tổng thời gian train và validation là 6.315,29 giây trên CPU 12 luồng.
+
+Checkpoint v2 dùng magic \code{YOL2}, lưu kích thước ảnh, cấu hình anchors, các trọng số và running statistics của BatchNorm. Việc đóng gói cấu hình cùng trọng số giúp chương trình suy luận khôi phục đúng số tầng và cách giải mã.

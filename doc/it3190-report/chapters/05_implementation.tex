@@ -1,0 +1,112 @@
+\nextpage
+\section{Cài đặt mạng và tối ưu trên CPU}
+\subsection{Tensor liên tiếp và tích chập qua GEMM}
+Các thành phần học sâu được cài đặt trong \code{src/yolo_cpp/}. Cấu trúc \code{Tensor} chứa shape $(N,C,H,W)$ cùng hai mảng \code{std::vector<float>} liên tiếp cho giá trị và gradient. Phần tử $(n,c,h,w)$ có chỉ số
+\[
+\operatorname{idx}(n,c,h,w)=((nC+c)H+h)W+w.
+\]
+Layout NCHW giúp một mặt phẳng không gian nằm liên tiếp trong bộ nhớ. Các vòng lặp theo chiều rộng truy cập tuần tự; con trỏ đến đầu ảnh và đầu kênh được tính một lần trước vòng lặp trong. Phép nhân kích thước dùng \code{size_t} để biểu diễn số phần tử và offset.
+
+Tích chập được biến đổi thành phép nhân ma trận. Với kernel cạnh $k$, đặt $K=C_{in}k^2$, $M=C_{out}$ và $Q=H_{out}W_{out}$. \code{im2col} trải từng cửa sổ thành cột của $X_{col}\in\mathbb R^{K\times Q}$, gồm cả zero-padding ở biên. Trọng số được xem là $W\in\mathbb R^{M\times K}$; forward tính
+\[
+Y=WX_{col}+b.
+\]
+Backward thực hiện ba bước:
+\[
+dW\mathrel{+}=dY X_{col}^{T},\qquad
+dX_{col}=W^{T}dY,\qquad
+db_c\mathrel{+}=\sum_q dY_{cq}.
+\]
+\code{col2im} đưa gradient cột về ảnh bằng phép cộng dồn vì một pixel tham gia nhiều cửa sổ. Ma trận \code{cached_col_} từ forward được giữ lại để tính $dW$, tránh tạo lại phép trải cột. Cách làm này đánh đổi dung lượng buffer với hiệu quả nhân ma trận.
+
+Wrapper \code{sgemm} hỗ trợ các tổ hợp chuyển vị. Trên macOS, nó gọi \code{cblas_sgemm} của Apple Accelerate. Trên Linux, nhánh C++ tính trực tiếp, với thứ tự vòng lặp $i\to k\to j$ cho trường hợp hai ma trận không chuyển vị để đọc tuần tự hàng của $B$ và $C$. Buffer và bước truy cập được truyền rõ qua leading dimension.
+
+\begin{table}[H]\centering\caption{Các thư viện và phạm vi sử dụng trong nhánh TinyYOLO.}
+\begin{tabularx}{\linewidth}{lY}
+\toprule
+Thành phần & Vai trò\\
+\midrule
+C++20 và thư viện chuẩn & Tensor, các tầng, backward, loss, tối ưu, đa luồng\\
+\code{stb_image}, \code{stb_image_write} & Giải mã ảnh, ghi prediction\\
+Apple Accelerate & Backend BLAS tùy nền tảng cho GEMM\\
+CMake & Biên dịch train, eval, predict và grad\_check\\
+\bottomrule
+\end{tabularx}\end{table}
+
+\nextpage
+\subsection{Lan truyền ngược và cập nhật tham số}
+Mỗi tầng cung cấp \code{forward} và \code{backward}; trạng thái cần cho đạo hàm được lưu sau forward. LeakyReLU lưu dấu đầu vào, MaxPool lưu chỉ số cực đại, BatchNorm lưu các giá trị chuẩn hóa. Với upsample nearest-neighbor hai lần, backward cộng bốn gradient đầu ra về một vị trí đầu vào. Concat tách gradient theo kênh; phép cộng residual truyền gradient cho cả nhánh tích chập và nhánh tắt.
+
+BatchNorm huấn luyện trên $m=NHW$ phần tử mỗi kênh:
+\[
+\hat x_i=\frac{x_i-\mu}{\sqrt{\sigma^2+\epsilon}},\qquad y_i=\gamma\hat x_i+\beta.
+\]
+Đặt $g_i=\partial L/\partial y_i$, đạo hàm theo đầu vào được tính bằng
+\[
+\frac{\partial L}{\partial x_i}=
+\frac{\gamma}{m\sqrt{\sigma^2+\epsilon}}
+\left(mg_i-\sum_jg_j-\hat x_i\sum_jg_j\hat x_j\right).
+\]
+Running mean và variance cập nhật theo trung bình trượt với momentum 0,1. Khi eval, các thống kê này được cố định; checkpoint lưu chúng cùng gamma và beta. Điều này giữ cho kết quả suy luận không phụ thuộc thống kê của batch test hiện tại.
+
+Trọng số tích chập ở các khối có kích hoạt dùng khởi tạo Kaiming với độ lệch chuẩn $\sqrt{2/\mathrm{fan\_in}}$. Head tuyến tính dùng Xavier với độ lệch chuẩn $\sqrt{2/(\mathrm{fan\_in}+\mathrm{fan\_out})}$. Các seed khởi tạo cố định hỗ trợ tái lập thí nghiệm.
+
+AdamW giữ moment bậc một, bậc hai và hiệu chỉnh bias theo số bước:
+\begin{align*}
+m_t&=\beta_1m_{t-1}+(1-\beta_1)g_t, &
+v_t&=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\\
+\theta_{t+1}&=\theta_t-\eta_t\left(\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}+\lambda\theta_t\right).
+\end{align*}
+Weight decay được áp dụng cho tensor trọng số tích chập; bias và các tham số một chiều của BatchNorm được bỏ qua. Trước cập nhật, chương trình tính chuẩn gradient toàn mạng và nhân cùng một hệ số nếu chuẩn vượt 5. Phép clipping giữ hướng gradient và hạn chế bước cập nhật quá lớn.
+
+Đối với FPN, backward phải gom đủ gradient từ head tại mỗi tầng và nhánh upsample truyền xuống. Code tách gradient concat, cộng gradient các nhánh rồi mới truyền về backbone. Kiểm chứng toàn mạng tập trung vào phép gom nhánh này vì sai một nhánh vẫn có thể tạo loss giảm trong vài batch đầu.
+
+\nextpage
+\subsection{Song song hóa và chi phí bộ nhớ}
+Nhánh YOLO dùng một ThreadPool C++20 chung cho nạp batch và các phép toán theo ảnh hoặc kênh. Các worker tồn tại xuyên suốt quá trình huấn luyện. \code{parallel_for_chunks} chia vùng chỉ số độc lập cho từng luồng; luồng gọi cũng xử lý một phần việc, sau đó đợi các worker hoàn tất. Lời gọi lồng bên trong worker được thực hiện tuần tự để tránh chờ phụ thuộc lẫn nhau.
+
+Trong Conv backward, mỗi chunk dùng buffer riêng cho $dW$, $db$ và gradient cột. Các buffer tham số được cộng lại sau khi worker kết thúc. Cách tổ chức này tránh ghi đồng thời vào cùng trọng số và giữ vòng lặp tính toán không phải khóa từng phần tử. BatchNorm, kích hoạt, pooling và các phép ghép đặc trưng cũng chia theo các đoạn chỉ số độc lập.
+
+\fig{threads.pdf}{.96}{Khảo sát CPU TinyYOLO v1, batch 16, đầu vào 320, trên máy Apple M5 Pro trong log thực nghiệm. Mỗi điểm là thời gian một batch train.}
+
+Ở một luồng, thời gian batch ghi nhận 531,5 ms; với 12 luồng là 122,26 ms, tương ứng tăng tốc khoảng 4,35 lần. Tại 12 luồng, thời gian nạp batch, forward và backward lần lượt khoảng 4,48; 52,65 và 65,13 ms. Tốc độ không tăng tuyến tính theo số luồng vì còn chi phí đồng bộ, băng thông bộ nhớ và nhân ma trận trong backend.
+
+Một tối ưu bộ nhớ đáng chú ý là giữ kích thước đầu vào và ma trận im2col cần cho backward, tránh sao chép thêm toàn tensor đầu vào vào một cache riêng. Các buffer lớn được tái sử dụng theo shape. Trong nhánh HOG, OpenMP song song hóa theo ảnh/cửa sổ; histogram và block HOG lưu liên tiếp, bố cục cửa sổ được xác định bằng template và các hằng số biên dịch.
+
+Các số đo YOLO trong báo cáo được lưu trên Apple M5 Pro với Accelerate. Backend C++ di động cho phép chạy ở Linux, nhưng tốc độ của nó phụ thuộc bộ xử lý và phép nhân ma trận. Khảo sát số luồng trên chỉ mô tả cấu hình đo được; việc chọn số luồng trên máy triển khai cần đo lại bằng cùng batch và đầu vào.
+
+\nextpage
+\subsection{Kiểm chứng đạo hàm và luồng thực thi}
+Đạo hàm giải tích được đối chiếu với sai phân trung tâm trên tensor nhỏ:
+\[
+g_i^{num}=\frac{L(\theta_i+\delta)-L(\theta_i-\delta)}{2\delta}.
+\]
+Chương trình \code{grad_check} kiểm tra riêng đầu vào và tham số các tầng. Với loss, nó đối chiếu trực tiếp gradient theo logits; với toàn mạng, nó kiểm tra hướng gradient qua các nhánh FPN. Bước sai phân và ngưỡng được chọn theo phép toán để hạn chế nhiễu số học float32.
+
+\begin{table}[H]\centering\caption{Kết quả grad\_check v2 trên Apple Accelerate.}
+\small
+\begin{tabularx}{\linewidth}{Yll}
+\toprule
+Thành phần & Sai số / độ tương đồng & Kết quả\\
+\midrule
+LeakyReLU & $1{,}59\times10^{-5}$ & PASS\\
+MaxPool & $4{,}91\times10^{-7}$ & PASS\\
+BatchNorm, đầu vào & $7{,}65\times10^{-3}$ & PASS\\
+Conv $3\times3$, stride 1 & $3{,}92\times10^{-4}$ & PASS\\
+Conv $3\times3$, stride 2 & $5{,}36\times10^{-4}$ & PASS\\
+Conv--BN--Act--Pool & $4{,}40\times10^{-4}$ & PASS\\
+Upsample hai lần & $1{,}15\times10^{-5}$ & PASS\\
+ResBlock, tham số sai số lớn nhất & $1{,}08\times10^{-2}$ & PASS\\
+CIoU & $9{,}22\times10^{-4}$ & PASS\\
+Loss đa tầng & $8{,}58\times10^{-4}$ & PASS\\
+Toàn mạng, cosine similarity & $0{,}99926$ & PASS\\
+\bottomrule
+\end{tabularx}\end{table}
+
+Kiểm tra loss đa tầng cố định target objectness để sai phân số và backward cùng xét một hàm khả vi. Trong huấn luyện, target IoU được tách gradient. Ngưỡng kiểm tra ResBlock là 0,015, còn CIoU là 0,01.
+
+Trên backend C++ của Linux, bộ kiểm tra nguyên bản đạt 10/11 ca. Ca Conv--BN--Act--Pool không đạt với $\delta=0{,}005$, nhưng đạt khi thử $\delta=0{,}001$ (sai số tối đa 0,00220). Kết quả này cho thấy độ nhạy của kiểm tra sai phân theo bước nhiễu và backend, cần được kiểm soát khi đối chiếu các phép toán có điểm gãy như MaxPool và LeakyReLU.
+
+Trước khi train đầy đủ, thử nghiệm overfit 16 ảnh kiểm tra khả năng học của toàn chuỗi. Kết quả đã lưu của v1 đạt mAP@0.5 bằng 85,68\%; v2 đạt 99,91\% và recall 100\% trên nhóm ảnh đó. Khả năng khớp tập nhỏ là một bước chẩn đoán cài đặt; kết quả test đầy đủ được trình bày ở phần sau.
+
+Các executable tách theo nhiệm vụ: \code{train} cập nhật tham số và chọn checkpoint; \code{eval} chạy forward, NMS và tính metric; \code{predict} ghi ảnh có khung. Cấu hình anchors và kích thước lưới được đọc từ checkpoint.

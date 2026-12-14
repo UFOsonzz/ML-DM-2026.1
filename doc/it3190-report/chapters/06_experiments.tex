@@ -1,0 +1,104 @@
+\nextpage
+\section{Kết quả thực nghiệm và đối chiếu}
+\subsection{Diễn biến huấn luyện của hai phiên bản}
+\fig{training.pdf}{1}{Các đường cong dựng từ CSV: validation mAP@0.5, train/validation loss và learning rate. Loss của hai phiên bản có định nghĩa và trọng số riêng.}
+
+V1 học nhanh trong giai đoạn đầu: train loss giảm từ 14,0181 xuống 1,0503 sau 50 epoch. Tuy nhiên, validation loss chạm mức thấp nhất 6,6626 ở epoch 8 rồi tăng lên 10,2009. Validation mAP@0.5 vẫn dao động và tốt nhất ở epoch 49, đạt 30,81\%. Vì mục tiêu cuối là chất lượng phát hiện, checkpoint được chọn bằng mAP thay vì giá trị loss thấp nhất.
+
+V2 tăng validation mAP@0.5 từ 7,45\% ở epoch đầu lên 76,22\% ở epoch 78. Validation loss giảm theo xu hướng từ 6,5444 xuống 3,7428, có dao động giữa các epoch. Trong 10 epoch cuối khi Mosaic tắt, train loss giảm rõ về mức 3,4540; đầu vào train lúc này gần hơn với điều kiện validation. Đường cong thể hiện sự thay đổi phân bố mẫu huấn luyện cùng tiến trình tối ưu.
+
+\begin{table}[H]\centering\caption{Tóm tắt các lần huấn luyện đầy đủ.}
+\begin{tabular}{lrr}
+\toprule
+Chỉ số & TinyYOLO v1 & TinyYOLO v2\\
+\midrule
+Số epoch hoàn thành & 50 & 80\\
+Best epoch theo val mAP@0.5 & 49 & 78\\
+Best val mAP@0.5 & 30,81\% & 76,22\%\\
+Train loss cuối & 1,0503 & 3,4540\\
+Val loss cuối & 10,2009 & 3,7428\\
+Tổng thời gian (phút) & 45,06 & 105,25\\
+\bottomrule
+\end{tabular}\end{table}
+
+V2 có nhiều tham số hơn, nhiều positive slots và cách chuẩn hóa loss khác, nên không so trực tiếp độ lớn loss giữa hai mạng. Chỉ số mAP và đường cong theo từng phiên bản là cơ sở để đánh giá hội tụ. Cùng với các ảnh prediction, mức tăng validation cho thấy cấu hình đa tầng phù hợp hơn với đặc điểm đầu nhỏ và đông người.
+
+\nextpage
+\subsection{Prediction của v2 và ảnh hưởng ngưỡng confidence}
+\fig{tiny_v2_predictions.pdf}{1}{TinyYOLO v2 trên ba ảnh đã dùng cho v1, confidence 0,25. Khung xanh biểu diễn helmet, khung đỏ biểu diễn no-helmet.}
+
+V2 tìm được nhiều đầu hơn trong cảnh đông người. Đầu lớn vẫn được bao phủ nhờ P5, còn các đầu xa có thể được biểu diễn trên P3. Trong ảnh giao thông, một số chi tiết trên xe và nền vẫn có thể tạo box giả; các đầu quá nhỏ hoặc bị che khuất cũng có thể bị bỏ sót. Chất lượng định vị phụ thuộc số pixel thực sự còn lại sau resize về 320.
+
+\begin{table}[H]\centering\caption{Khảo sát confidence của v2 trên 834 ảnh test, theo các lần đánh giá đã lưu.}
+\begin{tabular}{crrr}
+\toprule
+Confidence & Precision & Recall & $F_1$ từ P, R\\
+\midrule
+0,05 & 25,91\% & 83,83\% & 39,59\%\\
+0,25 & 52,77\% & 80,78\% & 63,84\%\\
+0,55 & 85,12\% & 71,44\% & 77,68\%\\
+\bottomrule
+\end{tabular}\end{table}
+
+Confidence 0,05 giữ nhiều box điểm thấp, có ích để xây dựng đường Precision--Recall nhưng gây nhiều false positive ở điểm vận hành đó. Tăng lên 0,55 loại phần lớn box yếu và nâng precision, đồng thời làm giảm recall. Vì thế mAP@0.5 cao và precision thấp tại confidence 0,05 có thể cùng xuất hiện: AP xét thứ tự điểm trên nhiều mức recall, còn precision trong bảng xét một tập box đã lọc.
+
+Các giá trị trong bảng được dùng để phân tích độ nhạy ngưỡng. Muốn triển khai một điểm vận hành cố định, cần chọn ngưỡng trên validation theo chi phí bỏ sót và báo nhầm, rồi đánh giá một lần trên tập test độc lập. Ngưỡng 0,55 ở đây là một điểm khảo sát trên test đã có trong thực nghiệm.
+
+\nextpage
+\subsection{YOLOv8s pretrained làm baseline}
+YOLOv8s của Ultralytics có backbone và neck đa tỉ lệ, head phát hiện anchor-free và cơ chế học vị trí hiện đại~\cite{ultralytics}. Nhóm khởi tạo từ trọng số COCO rồi fine-tune trên cùng tập hai lớp dùng cho TinyYOLO. Đầu vào $640\times640$ được letterbox; đây là lợi thế về số pixel cho đầu nhỏ so với đầu vào 320 của hai mạng tự cài.
+
+Lần chạy dùng 50 epoch, batch 16, patience 15, seed 0 và optimizer tự chọn của Ultralytics; cấu hình khai báo \code{lr0=0.01}, weight decay $5\times10^{-4}$, tắt Mosaic trong 10 epoch cuối. Huấn luyện dùng MPS, mất 11.543,60 giây. Best validation mAP@0.5 trong log là 93,62\% tại epoch 46. Checkpoint dùng đánh giá test nằm ở \code{weights/yolov8s_helmet_best.pt}.
+
+\fig{yolov8s_predictions.pdf}{1}{Prediction YOLOv8s đã lưu trên cùng ba ảnh. Hình giữ nguyên cách hiển thị màu và nhãn của Ultralytics.}
+
+\begin{table}[H]\centering\caption{YOLOv8s trên tập test hai lớp: 834 ảnh, 2.603 box.}
+\begin{tabular}{lrrrr}
+\toprule
+Lớp & Precision & Recall & AP@0.5 & AP@0.5:0.95\\
+\midrule
+Helmet & 91,7\% & 90,9\% & 94,4\% & 68,3\%\\
+No-helmet & 91,8\% & 88,1\% & 93,6\% & 67,8\%\\
+Trung bình & 91,79\% & 89,49\% & 94,02\% & 68,08\%\\
+\bottomrule
+\end{tabular}\end{table}
+
+Điểm cao hơn phản ánh đồng thời kiến trúc, trọng số pretrained, độ phân giải và quy trình huấn luyện. Chênh lệch AP50 với AP50:95 cho thấy vẫn còn sai số khung khi yêu cầu IoU chặt hơn. YOLOv8s cung cấp mốc chất lượng mạnh, còn TinyYOLO giúp khảo sát mức đánh đổi khi tự cài đặt một mô hình nhỏ và chạy trên CPU.
+
+\nextpage
+\subsection{So sánh chất lượng, tốc độ và dung lượng}
+\begin{table}[H]\centering\caption{Ba mô hình YOLO trên 834 ảnh test. AP của C++ dùng tích phân toàn điểm; YOLOv8s dùng metric Ultralytics.}
+\small
+\begin{tabularx}{\linewidth}{Yrrr}
+\toprule
+Chỉ số & TinyYOLO v1 & TinyYOLO v2 & YOLOv8s\\
+\midrule
+Đầu vào & 320 & 320 & 640\\
+Tham số (triệu) & 0,987 & 2,953 & 11,126\\
+GFLOPs forward & 1,1508 & 1,9965 & 28,4\\
+Checkpoint (MiB) & 3,77 & 11,28 & 21,48\\
+AP50 helmet & 35,5\% & 80,0\% & 94,4\%\\
+AP50 no-helmet & 27,0\% & 74,3\% & 93,6\%\\
+mAP@0.5 & 31,25\% & 77,19\% & 94,02\%\\
+\bottomrule
+\end{tabularx}\end{table}
+
+V2 tăng 45,94 điểm phần trăm mAP@0.5 so với v1 và cải thiện ở cả hai lớp. Khoảng cách với YOLOv8s còn 16,83 điểm phần trăm. Những kết quả này ủng hộ hướng đa tỉ lệ và học định vị theo IoU, đồng thời cho thấy lợi ích của pretraining và độ phân giải cao. Hai phiên bản TinyYOLO còn khác số epoch và augmentation, nên mức tăng được gắn với toàn cấu hình v2.
+
+\fig{yolo_comparison.pdf}{.55}{Hai cảnh khó, lần lượt với v1, v2 và YOLOv8s theo cột. Màu của YOLOv8s theo bộ vẽ Ultralytics.}
+
+\begin{table}[H]\centering\caption{Số đo CPU đã lưu trên Apple M5 Pro; thời gian mỗi ảnh.}
+\small
+\begin{tabularx}{\linewidth}{YrrY}
+\toprule
+Mô hình & Batch & ms/ảnh & Phạm vi đo\\
+\midrule
+TinyYOLO v1 & 16 & 3,34 & Forward + decode + NMS, conf 0,05\\
+TinyYOLO v2 & 16 & 4,07 & Forward + decode + NMS, conf 0,25\\
+TinyYOLO v1 & 1 & 7,73 & Forward + decode + NMS\\
+TinyYOLO v2 & 1 & 12,30 & Forward + decode + NMS, 12 luồng\\
+YOLOv8s & 1 & 147,90 & Inference; tổng khoảng 151,10 ms\\
+\bottomrule
+\end{tabularx}\end{table}
+
+C++ đo forward và hậu xử lý sau khi nạp batch; thời gian đọc và resize ảnh nằm ngoài khoảng này. Batch, độ phân giải, backend và phạm vi đo khác nhau giữa các hàng. Các số đo mô tả chi phí của từng cấu hình hiện có; benchmark triển khai cần thống nhất toàn bộ tiền xử lý, batch 1 và đầu vào trên cùng phần cứng.

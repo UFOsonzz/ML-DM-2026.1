@@ -1,0 +1,39 @@
+\section{Bài toán và dữ liệu}
+\subsection{Mục tiêu và phạm vi}
+Đầu vào của hệ thống là một ảnh giao thông. Đầu ra là tập các khung bao vùng đầu, kèm nhãn \emph{helmet} hoặc \emph{no-helmet} và điểm tin cậy. Mỗi người có một khung riêng; các mô hình YOLO xử lý cả ảnh đông người. Dữ liệu còn chứa người đi xe đạp và ảnh chân dung, vì vậy phạm vi thực nghiệm bao gồm các vùng đầu được gán nhãn trong bộ dữ liệu.
+
+Khó khăn chính nằm ở kích thước đầu nhỏ, che khuất và sự thay đổi góc nhìn. Trong ảnh chụp gần, mũ chiếm phần lớn khung hình; trong camera giao thông, đầu có thể chỉ rộng vài pixel. Tóc, cây và các chi tiết trên đường có đường biên dễ gây nhầm khi chỉ dùng đặc trưng hình dạng cục bộ.
+
+Nhóm bắt đầu với HOG và SVM tuyến tính, lần lượt thay cách tìm vùng đầu bằng sliding window, ROI và mạng khoanh vùng học sâu. Kết quả của ba cấu hình giúp xác định giới hạn của đặc trưng thủ công. Trọng tâm tiếp theo là tự xây dựng hai cấu hình TinyYOLO bằng C++20, từ tensor và lan truyền ngược đến huấn luyện, giải mã khung và đánh giá. YOLOv8s khởi tạo từ trọng số COCO được dùng làm mốc đối chiếu.
+
+\subsection{Nguồn dữ liệu và chuẩn hóa nhãn}
+Bộ dữ liệu \emph{Helmet and Number Plate Detection for Motorbike Safety}, workspace Hello OG trên Roboflow, phiên bản 1, được công bố theo CC BY 4.0~\cite{dataset}. Ảnh có bốn lớp ban đầu: bike, helmet, no-helmet và number-plate. Pipeline YOLO giữ hai lớp vùng đầu, ánh xạ helmet thành 0 và no-helmet thành 1; chỉ đưa vào tập xử lý các ảnh còn nhãn mục tiêu.
+
+\begin{table}[H]\centering
+\caption{Dữ liệu dùng cho TinyYOLO và YOLOv8s sau tiền xử lý.}
+\begin{tabular}{lrrrr}
+\toprule
+Tập & Số ảnh & Helmet & No-helmet & Tổng box\\
+\midrule
+Train & 5.793 & 12.832 & 5.545 & 18.377\\
+Validation & 1.647 & 3.489 & 1.683 & 5.172\\
+Test & 834 & 1.786 & 817 & 2.603\\
+\bottomrule
+\end{tabular}
+\end{table}
+Nhãn được lưu dưới dạng \code{class cx cy w h}, với tọa độ chuẩn hóa theo chiều rộng và chiều cao ảnh. Khi resize hoặc biến đổi ảnh trong huấn luyện, khung bao được biến đổi cùng ảnh. Python phụ trách tải dữ liệu và chuẩn hóa cấu trúc thư mục; C++ đọc ảnh bằng \code{stb_image}, nội suy song tuyến tính và đưa pixel về miền $[0,1]$.
+
+\nextpage
+\subsection{Đặc điểm dữ liệu và giao thức đánh giá}
+Trên tập train của YOLO, lớp helmet chiếm 69,8\% số box. Kích thước trung bình của box xấp xỉ $0{,}065\times0{,}103$ theo tọa độ chuẩn hóa, tương ứng khoảng $21\times33$ pixel khi đưa ảnh về $320\times320$. Trên test, 1.246/2.603 box (47,87\%) có diện tích nhỏ hơn 0,25\% diện tích ảnh; cạnh tương đương của chúng nhỏ hơn 16 pixel ở đầu vào 320. Đặc điểm này chi phối lựa chọn độ phân giải và các tầng dự đoán.
+\fig{dataset_distribution.pdf}{1}{Phân bố nhãn và kích thước box, thống kê trực tiếp từ nhãn nguồn.}
+
+Một dự đoán đúng phải vừa đúng lớp, vừa đủ gần khung gán nhãn. Với hai khung $A,B$, độ chồng lấp được đo bằng
+\[
+\operatorname{IoU}(A,B)=\frac{|A\cap B|}{|A\cup B|}.
+\]
+Các dự đoán được sắp theo điểm giảm dần và ghép một-một với nhãn gốc. Tại IoU $\geq0{,}5$, đặt $P=TP/(TP+FP)$, $R=TP/(TP+FN)$ và $F_1=2PR/(P+R)$. AP là diện tích dưới đường Precision--Recall; mAP@0.5 lấy trung bình AP của hai lớp. C++ tính AP bằng đường bao precision và tích phân toàn điểm; YOLOv8s dùng bộ đánh giá Ultralytics. Sự khác nhau về nội suy AP cần được giữ trong cách đọc bảng kết quả.
+
+Nhánh HOG/SVM dùng một giao thức riêng: chia theo nhóm nguồn suy ra từ tên ảnh, chọn ảnh có tối đa ba đầu để tạo tập test 688 ảnh, 897 đầu. Sliding window và ROI giới hạn ba box đầu ra; Hybrid giữ số box biến đổi. Nhánh YOLO dùng split nguồn sau lọc hai lớp, gồm 834 ảnh test. Hai nhóm kết quả được trình bày riêng vì khác mẫu kiểm thử và cách chuẩn bị dữ liệu.
+
+Các ảnh có thể là khung hình gần nhau của cùng video. Kiểm toán dữ liệu ghi nhận 122 nhóm tên nguồn xuất hiện ở nhiều split nguồn; thông tin camera và thời gian chưa đầy đủ. Điểm số phản ánh kết quả trên split hiện có, còn khả năng tổng quát sang camera mới cần được đánh giá bằng một tập độc lập theo video hoặc địa điểm. Tập test HOG đã được quan sát trong quá trình thử nghiệm, nên kết quả nhóm này mang tính so sánh khám phá.

@@ -1,0 +1,34 @@
+\nextpage
+\section{Từ đặc trưng HOG đến khoanh vùng đầu}
+\subsection{HOG--SVM với sliding window}
+HOG mô tả phân bố hướng gradient, giúp biểu diễn đường biên của đầu và mũ~\cite{hog}. Ảnh xám được chia thành cell $8\times8$, mỗi cell có 9 bin hướng trên $[0,\pi)$. Các block $2\times2$ cell được chuẩn hóa L2-Hys để giảm ảnh hưởng độ tương phản. Một cửa sổ $64\times64$ tạo $7\times7\times(4\times9)=1.764$ đặc trưng.
+
+SVM tuyến tính chấm điểm $s(\mathbf{x})=\mathbf{w}^{T}\mathbf{x}+b$. Bộ phân loại Head tách đầu khỏi nền; bộ thứ hai phân biệt helmet/no-helmet. Cài đặt dùng squared hinge loss có cân bằng lớp, tối ưu đối ngẫu theo từng tọa độ. Khi quét, HOG được tính một lần trên mỗi tầng pyramid và tái sử dụng block cho các cửa sổ. Ba tỉ lệ rộng/cao $0{,}4;0{,}65;1{,}0$ bao phủ các dáng đầu khác nhau. Hard-negative mining đưa các vùng nền bị nhận nhầm trở lại tập train; ngưỡng Head được chọn trên validation trước NMS và giới hạn ba box.
+
+\fig{sliding_predictions.pdf}{.52}{Sliding window: nhãn gốc bên trái, dự đoán bên phải. Xanh: helmet; đỏ: no-helmet; vàng: chưa chắc chắn.}
+
+Trên 688 ảnh, Head $F_1$ đạt 15,79\%, mAP@0.5 hai lớp đạt 3,37\%. Nhiều cửa sổ chứa mảnh tóc, cây hoặc thân người vẫn có điểm cao. Giới hạn số box làm ảnh bớt rối nhưng không tạo thêm thông tin để phân biệt đầu với nền. Vì vậy, bước tiếp theo tập trung vào việc đề xuất vùng dựa trên cấu trúc ảnh.
+
+\nextpage
+\subsection{ROI: phân đoạn và gộp vùng trước HOG--SVM}
+ROI được tạo bằng một thuật toán phân đoạn đồ thị và gộp vùng tự cài đặt. Ảnh RGB được thu nhỏ về cạnh dài tối đa 320 pixel. Mỗi pixel là một đỉnh; cạnh nối các pixel lân cận có trọng số là khoảng cách màu RGB. Union-find gộp thành phần theo ngưỡng thích nghi với kích thước vùng, chạy ở ba mức $k=40,120,300$ để tạo các mức phân đoạn.
+
+Mỗi vùng lưu số pixel, hình chữ nhật bao quanh, histogram màu và tập vùng liền kề. Hàng đợi ưu tiên chọn cặp liền kề có độ tương đồng cao để gộp; tiêu chí gồm màu, kích thước và mức lấp đầy khung bao. Các vùng ở nhiều bước gộp đều được giữ làm ứng viên. Code bổ sung box có padding và box ở phần trên của vùng cao, sau đó lọc hình học và loại box trùng.
+
+Các box được ánh xạ về ảnh gốc, cắt ảnh xám $64\times64$, tính HOG và chấm hai SVM. Bộ Head của ROI học từ chính proposals, với 1.600 ảnh train và các vùng nền khó; bộ phân loại mũ được giữ cố định để quan sát ảnh hưởng của bước khoanh vùng.
+
+\fig{roi_predictions.pdf}{.49}{ROI trên cùng các ảnh minh họa. Phân đoạn tạo được vùng bao đầu ở một số ảnh, nhưng vẫn đề xuất chi tiết nền hoặc vùng đầu chưa khít.}
+
+Head $F_1$ tăng lên 28,87\%, mAP@0.5 đạt 6,38\%. Trên validation, proposals bao phủ 81,75\% đầu ở IoU 0,5 nhưng chỉ 34,48\% ở IoU 0,75, với trung bình gần 5.000 proposals/ảnh. Thuật toán gộp vùng còn thiếu ngữ nghĩa về đầu người; tìm nhiều vùng cũng làm tăng chi phí trích HOG. Điều này dẫn đến hướng dùng mạng học đặc trưng để khoanh vùng.
+
+\nextpage
+\subsection{Hybrid: mạng khoanh đầu kết hợp HOG--SVM}
+Hybrid sử dụng backbone MobileNetV3-Small khởi tạo từ ImageNet và một head kiểu CenterNet để dự đoán tâm, kích thước và độ lệch của đầu. Backbone được giữ cố định, phần head được huấn luyện trên toàn bộ 5.924 ảnh train của giao thức HOG. Ảnh đầu vào có cạnh 384; các đỉnh heatmap qua lọc confidence và NMS trở thành vùng đầu ứng viên.
+
+Từng vùng được cắt về $64\times64$, trích HOG có nội suy theo vị trí cell và đưa vào SVM tuyến tính phân loại mũ. Cấu hình được giữ trong báo cáo dùng HOG thuần. Ngưỡng Head là 0,2, NMS 0,5; số box đầu ra phụ thuộc số vùng vượt ngưỡng. Phần khoanh vùng dùng PyTorch, còn crop, HOG và chấm SVM nằm trong C++.
+
+\fig{hybrid_predictions.pdf}{.47}{Hybrid trên cùng các ảnh: mạng khoanh vùng hỗ trợ tìm đầu, trong khi các vùng lệch vị trí và sai lớp vẫn xuất hiện.}
+
+Head recall đạt 51,84\%, cao hơn ROI, nhưng precision là 28,58\%. Head $F_1$ đạt 36,85\%; mAP@0.5 hai lớp đạt 9,39\%. AP của no-helmet chỉ đạt 0,69\%, cho thấy tăng khả năng tìm đầu chưa giải quyết được bước nhận dạng lớp. Trên crop đầu gán nhãn chuẩn, SVM dùng trong ROI có accuracy 65,77\%; khả năng phân loại cũng còn hạn chế ngay khi vị trí đã biết.
+
+Ba cấu hình cho thấy lỗi tích lũy qua nhiều tầng: bỏ sót proposal, crop sai hình học rồi phân loại sai. Đầu nhỏ còn bị mất chi tiết khi resize. Nhóm chuyển sang một mạng phát hiện học đồng thời vị trí và lớp từ toàn ảnh, để đặc trưng được tối ưu trực tiếp theo mục tiêu phát hiện.
