@@ -1,0 +1,186 @@
+[
+  {
+    "stage": "extract",
+    "statistics": {
+      "seconds": 173.8267556120045,
+      "result": {
+        "frames": 1600,
+        "samples": 54780,
+        "positive": 16380,
+        "gt_covered_iou50": 2121,
+        "proposals": 7611844
+      }
+    }
+  },
+  {
+    "stage": "initial",
+    "c": 0.001,
+    "fit": {
+      "samples": 54780,
+      "epochs": 7,
+      "objective": 27.0031482,
+      "duality_gap": 9.78637265e-06,
+      "projected_gradient": 0.000694358571,
+      "converged": true
+    },
+    "validation": {
+      "threshold": 1.1492671966552734,
+      "ap": 0.06680225081918449,
+      "precision": 0.15838509316770186,
+      "recall": 0.3333333333333333,
+      "f1": 0.21473684210526317,
+      "tp": 51,
+      "fp": 271,
+      "fn": 102,
+      "gt": 153,
+      "mean_matched_iou": 0.7230394145296307
+    },
+    "coverage": {
+      "gt": 153,
+      "gt_covered_iou50": 147,
+      "gt_covered_iou75": 96,
+      "recall_iou50": 0.9607843137254902,
+      "recall_iou75": 0.6274509803921569,
+      "proposal_mean": 3906.4765625,
+      "proposal_median": 3949.5,
+      "proposal_max": 7163,
+      "by_size_hits_total": {
+        "small_lt32": [
+          5,
+          8
+        ],
+        "medium_32_96": [
+          20,
+          22
+        ],
+        "large_ge96": [
+          122,
+          123
+        ]
+      },
+      "definition": "Per-GT geometric coverage before SVM; not one-to-one detection recall"
+    }
+  },
+  {
+    "stage": "initial",
+    "c": 0.01,
+    "fit": {
+      "samples": 54780,
+      "epochs": 18,
+      "objective": 236.983259,
+      "duality_gap": -4.06077776e-05,
+      "projected_gradient": 0.000800077159,
+      "converged": true
+    },
+    "validation": {
+      "threshold": 1.7401223182678223,
+      "ap": 0.0843823582165507,
+      "precision": 0.2597402597402597,
+      "recall": 0.26143790849673204,
+      "f1": 0.26058631921824105,
+      "tp": 40,
+      "fp": 114,
+      "fn": 113,
+      "gt": 153,
+      "mean_matched_iou": 0.7401369814711138
+    },
+    "coverage": {
+      "gt": 153,
+      "gt_covered_iou50": 147,
+      "gt_covered_iou75": 96,
+      "recall_iou50": 0.9607843137254902,
+      "recall_iou75": 0.6274509803921569,
+      "proposal_mean": 3906.4765625,
+      "proposal_median": 3949.5,
+      "proposal_max": 7163,
+      "by_size_hits_total": {
+        "small_lt32": [
+          5,
+          8
+        ],
+        "medium_32_96": [
+          20,
+          22
+        ],
+        "large_ge96": [
+          122,
+          123
+        ]
+      },
+      "definition": "Per-GT geometric coverage before SVM; not one-to-one detection recall"
+    }
+  },
+  {
+    "stage": "initial",
+    "c": 0.1,
+    "fit": {
+      "samples": 54780,
+      "epochs": 124,
+      "objective": 2205.2686,
+      "duality_gap": 0.000548605901,
+      "projected_gradient": 0.000890415259,
+      "converged": true
+    },
+    "validation": {
+      "threshold": 1.7202534675598145,
+      "ap": 0.12621225781434467,
+      "precision": 0.2463768115942029,
+      "recall": 0.3333333333333333,
+      "f1": 0.2833333333333333,
+      "tp": 51,
+      "fp": 156,
+      "fn": 102,
+      "gt": 153,
+      "mean_matched_iou": 0.742915396308354
+    },
+    "coverage": {
+      "gt": 153,
+      "gt_covered_iou50": 147,
+      "gt_covered_iou75": 96,
+      "recall_iou50": 0.9607843137254902,
+      "recall_iou75": 0.6274509803921569,
+      "proposal_mean": 3906.4765625,
+      "proposal_median": 3949.5,
+      "proposal_max": 7163,
+      "by_size_hits_total": {
+        "small_lt32": [
+          5,
+          8
+        ],
+        "medium_32_96": [
+          20,
+          22
+        ],
+        "large_ge96": [
+          122,
+          123
+        ]
+      },
+      "definition": "Per-GT geometric coverage before SVM; not one-to-one detection recall"
+    }
+  },
+  {
+    "stage": "mined",
+    "c": 0.1,
+    "fit": {
+      "samples": 75260,
+      "epochs": 164,
+      "objective": 5407.25432,
+      "duality_gap": -0.00105952651,
+      "projected_gradient": 0.000985855396,
+      "converged": true
+    },
+    "validation": {
+      "threshold": 0.8066791296005249,
+      "ap": 0.3563076106218269,
+      "precision": 0.5909090909090909,
+      "recall": 0.42483660130718953,
+      "f1": 0.49429657794676807,
+      "tp": 65,
+      "fp": 45,
+      "fn": 88,
+      "gt": 153,
+      "mean_matched_iou": 0.7444810825615675
+    }
+  }
+]

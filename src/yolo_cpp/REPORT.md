@@ -1,13 +1,25 @@
 # Báo cáo Kỹ thuật: Tự cài đặt Tiny-YOLO từ đầu bằng C++20 (From Scratch)
 
-Tài liệu này tổng hợp toàn bộ kiến thức toán học, kiến trúc phần mềm và kỹ thuật tối ưu hiệu năng được dùng để xây dựng hệ thống phát hiện mũ bảo hiểm (`helmet` / `no-helmet`) hoàn chỉnh bằng **C++20 thuần** tại `src/yolo_cpp/` — **không phụ thuộc PyTorch, LibTorch, ONNX Runtime hay OpenCV**.
+Tài liệu này tổng hợp toàn bộ kiến thức toán học, kiến trúc phần mềm và kỹ thuật tối ưu hiệu năng được dùng để tự xây dựng từ đầu (*from scratch*) toàn bộ động cơ học sâu và phát hiện vật thể (`TinyYOLO v1 → v2`) bằng **C++20 thuần** tại `src/yolo_cpp/` (**3,777 dòng** trên `8` tệp header cốt lõi + `4` chương trình CLI) — **không phụ thuộc PyTorch, LibTorch, ONNX Runtime, OpenCV hay OpenMP**.
+
+| Module / Tệp | Số dòng | Vai trò cốt lõi |
+| :--- | :---: | :--- |
+| [include/tensor.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/tensor.hpp) | `87` | Tensor 4D layout `NCHW` (`data` + `grad`), khởi tạo Kaiming/Xavier |
+| [include/thread_pool.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/thread_pool.hpp) | `188` | Bộ lập lịch đa luồng `ThreadPool` C++20 (`parallel_for`, `parallel_for_chunks`) |
+| [include/layers.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/layers.hpp) | `732` | Wrapper `sgemm`, `Conv2d` (`im2col`/`col2im`), `BatchNorm2d`, `LeakyReLU`, `MaxPool2d`, `Upsample2x`, concat/add |
+| [include/model.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/model.hpp) | `423` | `YoloConfig`, `ConvBNAct`, `ResBlock`, kiến trúc `TinyYOLO v2` (ResNet-FPN 3 tầng) & lưu/nạp `.bin` |
+| [include/loss.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/loss.hpp) | `362` | `ciou_loss_and_grad`, `bce_with_logits`, ghép anchor (`anchor_t=4.0`), `YoloLoss` 3 tầng |
+| [include/optimizer.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/optimizer.hpp) | `128` | `AdamW`, Global $L_2$ Gradient Clipping, `warmup_cosine_lr` |
+| [include/dataset.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/dataset.hpp) | `370` | Đọc `stb_image`, bilinear resize, `Mosaic` 4 ảnh, Random Scale/Translate, RGB/Contrast Jitter |
+| [include/metrics.hpp](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/yolo_cpp/include/metrics.hpp) | `302` | `decode_predictions`, `NMS`, `compute_map50` |
+| `src/{grad_check,train,eval,predict,stb_impl}.cpp` + `CMakeLists.txt` + `run_train.sh` | `1,185` | 4 tệp CLI kiểm chứng, huấn luyện, đánh giá, dự đoán & cấu hình build đa nền tảng |
 
 ---
 
 ## 1. Tổng quan bài toán & Dữ liệu
 
-- **Mục tiêu**: Xây dựng mô hình **Tiny-YOLO** thuần C++ (từ cấu trúc dữ liệu `Tensor`, phép tích chập `Conv2d`, lan truyền ngược `Backward`, hàm mất mát `YoloLoss`, bộ tối ưu `AdamW`, bộ nạp ảnh, đến `NMS` & `mAP@0.5`) để đối chiếu trực tiếp với pipeline chuẩn **Ultralytics YOLOv8s** trên cùng bộ dữ liệu.
-- **Bộ dữ liệu**: `hello-og-helmet-safety` (Roboflow), sau tiền xử lý bởi [src/preprocess.py](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/preprocess.py) gồm 2 lớp: `[0] helmet`, `[1] no-helmet`:
+- **Mục tiêu**: Xây dựng mô hình **Tiny-YOLO** thuần C++ (từ cấu trúc dữ liệu `Tensor`, phép tích chập `Conv2d`, lan truyền ngược `Backward`, hàm mất mát `YoloLoss`, bộ tối ưu `AdamW`, bộ nạp ảnh, đến `NMS` & `mAP@0.5`) để đối chiếu trực tiếp với pipeline chuẩn **Ultralytics YOLOv8s** và nhánh **HOG + SVM** trên cùng repo.
+- **Bộ dữ liệu**: `hello-og-helmet-safety` (Roboflow), sau tiền xử lý cho YOLO bởi [src/pipeline/preprocess.py](file:///Users/nguyenphong/HUST/2026.1/IT3190_IntroML/ML-DM-2026.1/src/pipeline/preprocess.py) gồm 2 lớp: `[0] helmet`, `[1] no-helmet`:
   - `train`: `5.793` ảnh (`18.377` boxes: `69.8%` helmet, `30.2%` no-helmet)
   - `val`: `1.647` ảnh (`5.172` boxes: `67.5%` helmet, `32.5%` no-helmet)
   - `test`: `834` ảnh (`2.603` boxes: `68.6%` helmet, `31.4%` no-helmet)
@@ -220,5 +232,103 @@ Cả hai mô hình đều được đánh giá trên cùng toàn bộ tập `tes
 2. **Điểm mạnh nổi bật của `TinyYOLO` C++20**:
    - **Độc lập hoàn toàn**: chỉ 1 file nhị phân compiled + `3.77 MiB` weights, không cần Python, PyTorch hay CUDA/MPS runtime.
    - **Tốc độ CPU vượt trội**: `3.34 ms/img` (`batch=16`) và `7.73 ms/img` (`batch=1`) — nhanh hơn **~44×** so với `YOLOv8s` trên CPU (`147.9 ms/img`), thậm chí tổng thời gian mỗi ảnh ở `batch=1` ngang với tổng thời gian `pre+infer+post` (`~7.7 ms/img`) của YOLOv8s trên GPU MPS.
-   - **Hướng cải thiện tiếp theo cho Tiny-YOLO (nếu muốn tăng mAP)**: thử chạy `IMGSZ=640 ./src/yolo_cpp/run_train.sh` (lưới `20×20` giảm xung đột ô lưới), bổ sung Mosaic / Random Scale augmentation, hoặc nâng kiến trúc lên FPN 2 scale (`20×20` + `40×40`).
+   - **Hướng cải thiện tiếp theo cho Tiny-YOLO (đã triển khai ở Mục 11–12)**: tối ưu đa luồng CPU bằng `ThreadPool`, nâng kiến trúc lên FPN 3 scale (`40×40`, `20×20`, `10×10`), dùng 9 K-Means anchors, **CIoU Loss**, và bổ sung **Mosaic / Random Scale** augmentation.
+
+---
+
+## 11. Tối ưu đa luồng C++20 (`ThreadPool`) & Benchmark `5..12` threads
+
+### 11.1 Kiến trúc song song hóa CPU + Apple Accelerate
+Trên CPU đa nhân (Apple M5 Pro với `hw.ncpu = 15`: `5` P-cores + `10` E-cores), song song hóa được triển khai theo 2 tầng kết hợp:
+- **`ThreadPool` dùng chung (`parallel_for` / `parallel_for_chunks`)**: chia đều các tác vụ vòng lặp độc lập theo batch/kênh (`im2col`, `col2im`, `BatchNorm2d` forward/backward, `LeakyReLU`, `MaxPool2d`, `Upsample2x`, `add_tensors`, `concat_channels`, và tiền xử lý/augmentation batch ảnh), kèm vùng nhớ cục bộ `chunk_dw`/`chunk_db` trong `Conv2d::backward` để tránh tranh chấp khóa.
+- **Nhân ma trận BLAS (`cblas_sgemm` qua Apple Accelerate)**: các phép `Conv2d` forward (`W · im2col(X)`) và backward (`dW = dY · im2col(X)^T`, `dCol = W^T · dY`) tận dụng trực tiếp đường ống AMX/NEON đa nhân của hệ thống, đồng thời loại bỏ bước copy dư thừa `cached_input_` giúp giảm áp lực băng thông bộ nhớ.
+
+### 11.2 Kết quả benchmark `TinyYOLO v1` (`batch=16`, `320×320`, 5,793 ảnh train = 363 batches/epoch)
+- **Trước tối ưu (có copy `cached_input_`)**: `587.8 ms/batch`.
+- **Sau tối ưu với các mức số luồng cơ bản**: `1 thread` đạt `531.5 ms/batch`; `4 threads` đạt `193.7 ms/batch`; `8 threads` đạt `132.8 ms/batch`.
+- **Khảo sát chi tiết `5 → 12` threads**:
+
+| Số threads | `get_batch` (ms) | `forward` (ms) | `backward` (ms) | Tổng/batch (ms) | Ước lượng/epoch |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `5` | `11.08` | `101.87` | `90.13` | `203.08` | `73.72 s` |
+| `6` | `8.34` | `73.91` | `81.27` | `163.52` | `59.36 s` |
+| `7` | `6.59` | `65.70` | `75.41` | `147.69` | `53.61 s` |
+| `8` | `4.67` | `59.21` | `71.42` | `135.30` | `49.11 s` |
+| `9` | `4.83` | `55.93` | `67.71` | `128.47` | `46.63 s` |
+| `10` | `4.78` | `56.17` | `67.42` | `128.37` | `46.60 s` |
+| `11` | `4.35` | `54.52` | `67.76` | `126.63` | `45.97 s` |
+| **`12`** | **`4.48`** | **`52.65`** | **`65.13`** | **`122.26`** | **`44.38 s`** |
+
+- Tại `12` threads, thời gian mỗi batch đạt `122.26 ms` — tăng tốc **~4.8×** so với mức trước tối ưu (`587.8 ms/batch`) và **~4.3×** so với `1 thread` (`531.5 ms`). Toàn bộ quá trình huấn luyện 50 epochs của `TinyYOLO v1` trên CPU hoàn tất trong `2,703.56 s` (`45.06 phút`, trung bình `54.07 s/epoch` tính cả validation).
+
+---
+
+## 12. Tiến hóa kiến trúc `TinyYOLO v1 → v2` & Đối chiếu toàn dự án
+
+### 12.1 Chẩn đoán nguyên nhân `TinyYOLO v1` bị underfit + overfit kép
+Kết quả `TinyYOLO v1` trên 50 epochs (`54.07 s/ep`): `train_loss` giảm từ `14.0181 → 1.0503`, trong khi `val_loss` chạm đáy `6.6626` ở Epoch 8 rồi tăng lên `10.2009` ở Epoch 50; `val mAP@0.5` tối đa đạt `0.3081` (Epoch 49). Trên `train (n=500)` đạt `mAP@0.5 = 0.5663`, còn trên `test (n=834, conf=0.05)` chỉ đạt `mAP@0.5 = 0.3125` (`P=0.3704`, `R=0.4221`; `helmet AP50=0.355`, `no-helmet AP50=0.270`). Nguyên nhân gốc rễ gồm 2 nhóm:
+1. **Nút thắt cổ chai kiến trúc đơn tầng (`10×10`, 1 anchor/ô)**:
+   - Phép thống kê trực tiếp trên tập dữ liệu cho thấy **47.9%** box trên tập `test` có diện tích `< 0.25%` khung hình (nhỏ hơn `< 16×16 px` ở độ phân giải `320×320`).
+   - Do mỗi ô lưới `10×10` chỉ giữ tối đa 1 nhãn, **2,727 / 18,377** box trên `train` (**14.8%**) và **396 / 2,603** box trên `test` (**15.2%**) bị **xung đột ô lưới (cell collision)** và biến mất hoàn toàn khỏi ground truth. Ở lưới `20×20`, tỷ lệ mất trên `test` giảm xuống `5.5%`; khi chuyển sang **3 tầng FPN (`40×40`, `20×20`, `10×10`) + 9 anchors**, tỷ lệ xung đột trên `test` chỉ còn **56 / 2,603 (2.15%)**.
+2. **Hàm mất mát MSE bbox và thiếu regularization/augmentation**:
+   - L1/MSE trên `(x, y, w, h)` không phản ánh đúng IoU thực tế và kém ổn định với vật thể nhỏ.
+   - Thiếu Mosaic / Scale / Color augmentation và weight decay phù hợp khiến mô hình vừa bị giới hạn trần biểu diễn (**underfit** trên hình học phức tạp), vừa học vẹt nền ảnh (**overfit** vào tập train).
+
+### 12.2 Nâng cấp `TinyYOLO v1 → v2` (nhánh `algo/tinyyolo-v2`): ResNet-FPN 3 tầng + CIoU + Mosaic
+- **Cải tiến kiến trúc (`2,953,359` tham số = `2.95M`, `1.9965 GFLOPs` @ `320×320`, `best.bin` = `11.28 MiB` / `11,829,780 B`)**:
+  - Chuyển từ backbone tuần tự sang **ResNet-FPN 3 đầu ra** (`P3 = 40×40`, `P4 = 20×20`, `P5 = 10×10`) bằng các khối `ConvBNAct`, `ResBlock` (residual skip connection + `BatchNorm2d` + `LeakyReLU(0.1)`), nhánh top-down `p5_lat_`, `up_p5_`, `p4_fuse_`, `p4_lat_`, `up_p4_`, `p3_fuse_`, nhánh đỉnh `p5_out_conv_` và 3 đầu `head_p3_`, `head_p4_`, `head_p5_` (`3 × (5 + 2) = 21` kênh mỗi đầu).
+  - Định dạng checkpoint mới `"YOL2"`, khởi tạo objectness bias `-4.5f` ($\sigma(-4.5) \approx 0.011$) giúp ổn định xác suất nền ở các epoch đầu.
+- **9 K-Means Anchors theo 3 tầng** (mean best IoU = `0.7794`):
+  - `P3 (40×40)`: `(0.0094, 0.0187)`, `(0.0156, 0.0312)`, `(0.0234, 0.0453)`
+  - `P4 (20×20)`: `(0.0344, 0.0695)`, `(0.0430, 0.0984)`, `(0.0750, 0.1016)`
+  - `P5 (10×10)`: `(0.0578, 0.1344)`, `(0.1484, 0.1770)`, `(0.5813, 0.6469)`
+- **Cơ chế giải mã & hàm mất mát kiểu YOLOv5 + CIoU Loss**:
+  - Giải mã tâm và kích thước: $p_x = 2\sigma(t_x) - 0.5$, $p_y = 2\sigma(t_y) - 0.5$, $p_w = a_w (2\sigma(t_w))^2$, $p_h = a_h (2\sigma(t_h))^2$.
+  - **Complete IoU (`CIoU`) Loss** (`ciou_loss_and_grad`) thay cho MSE tọa độ; ghép anchor theo tỷ lệ kích thước (`anchor_t = 4.0`); objectness học mục tiêu **IoU-aware** với hệ số dương `kPosObjWeight = 10.0`; **label smoothing `0.05`** cho lớp.
+- **Data Augmentation & Lịch huấn luyện**:
+  - **Mosaic 4 ảnh** (`p = 0.5`, tắt trong 10 epoch cuối `close_mosaic = 10`), **Random Scale** `[0.70, 1.30]` + **Translate** `±0.15`, **RGB/Contrast Jitter** `[0.85, 1.15]`, lật ngang ngẫu nhiên; **3-epoch LR warmup**, `weight_decay = 1e-3`, huấn luyện **80 epochs**.
+
+### 12.3 Kiểm chứng & Kết quả `TinyYOLO v2`
+- **`grad_check`: 11/11 PASS** trên Apple Accelerate (`cblas_sgemm`):
+
+| Thành phần kiểm tra | Sai số tương đối / `cos_sim` | Trạng thái |
+| :--- | :--- | :---: |
+| `LeakyReLU(0.1)` | `input_err = 1.59e-05` | `PASS` |
+| `MaxPool2d(k=2, s=2)` | `input_err = 4.91e-07` | `PASS` |
+| `BatchNorm2d(C=3)` | `input_err = 7.65e-03`, `p0_err = 2.77e-05`, `p1_err = 4.53e-06` | `PASS` |
+| `Conv2d(2->3, k=3, s=1, p=1, bias)` | `input_err = 3.92e-04`, `p0_err = 2.15e-04`, `p1_err = 1.13e-06` | `PASS` |
+| `Conv2d(3->2, k=3, s=2, p=1, nobias)` | `input_err = 5.36e-04`, `p0_err = 5.77e-05` | `PASS` |
+| `Block(Conv->BN->LeakyReLU->MaxPool)` | `input_err = 4.40e-04`, `p0_err = 1.31e-03`, `p1_err = 1.28e-05`, `p2_err = 1.89e-05` | `PASS` |
+| `Upsample2x(3x4->6x8)` | `input_err = 1.15e-05` | `PASS` |
+| `ResBlock(C=4, smooth)` | `input_err = 4.97e-03`, `p0 = 1.08e-02`, `p1..p5 <= 3.43e-03` | `PASS` |
+| `CIoU(box_loss_and_grad)` | `pred_err = 9.22e-04` | `PASS` |
+| `YoloLoss(3-scale, CIoU, 9 anchors)` | `pred_err = 8.58e-04` | `PASS` |
+| `TinyYOLO(3-scale ResNet-FPN e2e)` | `cos_sim = 0.99926`, `med_err = 5.31e-03` | `PASS` |
+
+- **`overfit16_v2`**: hội tụ đạt `mAP@0.5 = 0.9991`, `Recall = 1.0000`.
+- **Huấn luyện đầy đủ 80 epochs (`12` threads CPU)**: tổng thời gian `6,315.29 s` (`105.25 phút` / `1.75 giờ`, `78.94 s/ep`): `val_loss` giảm **đơn điệu** từ `6.5444 → 3.7428` (không còn phân kỳ overfit), `train_loss` cuối đạt `3.4540`, best `val mAP@0.5 = 0.7622` (Epoch 78).
+- **Tập `train (n=500)`**: `mAP@0.5 = 0.7992`.
+- **Tập `test (n=834)`**:
+  - `conf = 0.05`: **`mAP@0.5 = 0.7719`** (`P = 0.2591`, `R = 0.8383`; `helmet AP50 = 0.800`, `no-helmet AP50 = 0.743`), tốc độ `4.47 ms/img`.
+  - `conf = 0.25`: `P = 0.5277`, `R = 0.8078`, tốc độ `4.07 ms/img` (`245.47 FPS`, `batch=16`); ở `batch=1`: `12.30 ms/img` (`81.32 FPS`, `12 threads`) và `14.68 ms/img` (`1 thread`).
+  - `conf = 0.55`: `P = 0.8512`, `R = 0.7144`, `F1 = 0.777`.
+
+### 12.4 Bảng tổng kết so sánh các mô hình trong nhánh `main`
+
+| Tiêu chí | `TinyYOLO v1` (C++20) | `TinyYOLO v2` (C++20) | `YOLOv8s` (PyTorch) | `Hybrid + HOG/SVM` *(688 ảnh)* |
+| :--- | :---: | :---: | :---: | :---: |
+| **Kích thước ảnh đầu vào** | `320×320` (resize trực tiếp) | `320×320` (resize trực tiếp) | `640×640` (`Letterbox`) | Crop vùng đầu (`MobileNetV3` + `HOG`) |
+| **Kiến trúc & kích hoạt** | 1-scale `10×10`, `LeakyReLU` | 3-scale ResNet-FPN (`40,20,10`), `LeakyReLU` | CSPDarknet + SPPF + PAN-FPN (`80,40,20`), `SiLU` | C++23 HOG/SVM + PyTorch MobileNetV3 |
+| **Hàm loss & gán nhãn** | MSE box + 1 anchor/cell | CIoU + 9 anchors + IoU obj (`10.0`) | CIoU + DFL + Task-Aligned Assigner (anchor-free) | Linear SVM + Head Network |
+| **Pretrained / Từ đầu** | From scratch | From scratch | Pretrained COCO | ImageNet pretrain (backbone) |
+| **Tham số / FLOPs** | `986,524` / `1.1508 GFLOPs` | `2,953,359` / `1.9965 GFLOPs` | `11,126,358` / `28.4 GFLOPs` | — |
+| **File trọng số** | `3.77 MiB` | `11.28 MiB` | `21.48 MiB` | `models/hybrid/` |
+| **Thời gian train** | `2,703.56 s` (`45.06m`, 50 ep CPU) | `6,315.29 s` (`105.25m`, 80 ep CPU) | `11,543.60 s` (`3.21h`, 50 ep MPS) | 12 ep CPU (head) |
+| **Kiểm chứng `grad_check`** | `7/7 PASS` | **`11/11 PASS`** | PyTorch Autograd | — |
+| **`test mAP@0.5`** | `0.3125` *(`c=0.05, n=834`)* | **`0.7719`** *(`+0.4594`, `c=0.05, n=834`)* | **`0.9402`** *(`mAP@0.5:0.95=0.6808`)* | `0.0939` (`9.39%` trên `688` ảnh; ROI `6.38%`, Sliding `3.37%`) |
+| **`test Precision / Recall`** | `0.3704 / 0.4221` *(`c=0.05`)* | `0.2591 / 0.8383` *(`c=0.05`)* / `0.8512 / 0.7144` *(`c=0.55`)* | **`0.9179 / 0.8949`** | Head `P/R`: `28.58% / 51.84%` (`F1=36.85%`) |
+| **`helmet / no-helmet AP50`** | `0.355 / 0.270` | `0.800 / 0.743` | `0.944 / 0.936` | — |
+| **Suy luận CPU** | `3.34 ms/img` (`b=16`) | `4.07 ms/img` (`b=16, c=0.25`) / `12.30 ms` (`b=1`) | `147.9 ms/img` (`~151.1 ms` tổng) | — |
+| **Suy luận MPS (GPU)** | — | — | `0.8 ms/img` (`~7.7 ms` tổng) | — |
+
 

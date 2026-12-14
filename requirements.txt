@@ -1,8 +1,13 @@
+# Shared & HOG/SVM
+Pillow>=10,<14
+numpy>=1.26,<3
+PyYAML>=6,<7
+python-dotenv>=1,<2
+
+# YOLOv8 Pipeline
 roboflow
-python-dotenv
-opencv-python 
-pyyaml 
-matplotlib 
-torch 
+opencv-python
+matplotlib
+torch
 torchvision
 ultralytics

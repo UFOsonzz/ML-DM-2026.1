@@ -1,0 +1,9 @@
+{
+  "scope": "Oracle GT head crops on same688testimages; classification only, not detector accuracy",
+  "threshold": 0,
+  "samples": 897,
+  "accuracy": 0.6577480490523969,
+  "helmet_tp": 474,
+  "helmet_fp": 54,
+  "helmet_fn": 253
+}

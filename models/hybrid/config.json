@@ -1,0 +1,33 @@
+{
+  "hybrid": true,
+  "architecture": "MNV3_SMALL_CENTER_HEAD_V1",
+  "side": 384,
+  "max_detections": 0,
+  "head": {
+    "confidence": 0.2,
+    "nms_iou": 0.5,
+    "head": {
+      "ap": 0.0863671320836647,
+      "precision": 0.18680089485458612,
+      "recall": 0.22679012345679012,
+      "f1": 0.20486227277796365,
+      "tp": 1837,
+      "fp": 7997,
+      "fn": 6263,
+      "gt": 8100,
+      "mean_matched_iou": 0.6283862115624848
+    },
+    "epoch": 6
+  },
+  "classifiers": {
+    "hog": {
+      "descriptor": "hog",
+      "threshold": -0.03894449474999981,
+      "macro_detection_f1": 0.13450739081908275,
+      "map50": 0.04247346522747621
+    }
+  },
+  "primary_descriptor": "hog",
+  "dataset_sha256": "98fa24913719a84930a0b5f95bd450c35c6bf441060e1ecb100237fad359b538",
+  "scene_split_verified": false
+}

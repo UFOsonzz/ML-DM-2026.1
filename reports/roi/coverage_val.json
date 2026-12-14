@@ -1,0 +1,25 @@
+{
+  "gt": 1392,
+  "gt_covered_iou50": 1138,
+  "gt_covered_iou75": 480,
+  "recall_iou50": 0.8175287356321839,
+  "recall_iou75": 0.3448275862068966,
+  "proposal_mean": 4999.582954545454,
+  "proposal_median": 5265.0,
+  "proposal_max": 7893,
+  "by_size_hits_total": {
+    "small_lt32": [
+      226,
+      361
+    ],
+    "medium_32_96": [
+      621,
+      714
+    ],
+    "large_ge96": [
+      291,
+      317
+    ]
+  },
+  "definition": "Per-GT geometric coverage before SVM; not one-to-one detection recall"
+}

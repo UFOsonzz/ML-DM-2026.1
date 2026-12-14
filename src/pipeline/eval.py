@@ -51,7 +51,7 @@ def main() -> None:
     args = parse_args()
     data_yaml = args.data.resolve()
     if not data_yaml.exists():
-        raise FileNotFoundError(f"Dataset config not found: {data_yaml}. Run src/preprocess.py first.")
+        raise FileNotFoundError(f"Dataset config not found: {data_yaml}. Run src/pipeline/preprocess.py first.")
 
     weights_path = resolve_weights(args.name, args.weights)
     print(f"Evaluating {weights_path} on split='{args.split}' (device={args.device})")

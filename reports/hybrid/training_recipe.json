@@ -1,0 +1,10 @@
+{
+  "schema": "HYBRID_FROZEN_BACKBONE_BLOCKS_V1",
+  "dataset_sha256": "98fa24913719a84930a0b5f95bd450c35c6bf441060e1ecb100237fad359b538",
+  "input_identities_sha256": "5b9be6647ace37d00010e44e6c2c692424fdac12fa83c74c70ce72f5f4652f0c",
+  "network_source_sha256": "2f062b033fff60937374eb28521fc60d25d50a269eed237b9b8e85081d86049a",
+  "trainer_source_sha256": "32c3444afd183b0a52488c73e659ddfbb75b62963cdf7990f23c287f76830f7b",
+  "epochs": 12,
+  "batch": 16,
+  "torch": "2.15.0+cpu"
+}

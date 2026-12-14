@@ -30,7 +30,7 @@ THREADS="${THREADS:-12}"
 RESUME="${RESUME:-}"
 
 if [[ ! -f "$DATA_DIR/data.yaml" ]]; then
-    echo "Dataset not found at $DATA_DIR. Run .venv/bin/python src/preprocess.py first." >&2
+    echo "Dataset not found at $DATA_DIR. Run .venv/bin/python src/pipeline/preprocess.py first." >&2
     exit 1
 fi
 

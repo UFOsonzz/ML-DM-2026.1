@@ -1,0 +1,145 @@
+{
+  "scope": "Three-pipeline dependency cleanup; weights, configs and numeric detection results unchanged.",
+  "parent_commit": "f9e40f82a1d3abf194ab6f8605676d1fd32be49a",
+  "retained_models": [
+    "hybrid",
+    "roi",
+    "improved"
+  ],
+  "removed_files": [
+    "include/detail/math.tpp",
+    "include/math.hpp",
+    "reports/enhanced/benchmark.json",
+    "tests/support/test_generate_image.cpp",
+    "tests/support/test_random.hpp",
+    "tests/support/test_random.tpp"
+  ],
+  "removed_unused_code": [
+    "Static RGB/demo image APIs",
+    "Singleton HOG compatibility wrapper",
+    "Matrix-only test scaffold",
+    "Unused L1-cache probe",
+    "Legacy generic detection-cache branch"
+  ],
+  "cpp_headers_reachable_from_runtime": [
+    "include/HOG.hpp",
+    "include/SVM.hpp",
+    "include/accelerate.hpp",
+    "include/detail/HOG.tpp",
+    "include/detail/SVM.tpp",
+    "include/detail/image.tpp",
+    "include/detector.hpp",
+    "include/features.hpp",
+    "include/hybrid.hpp",
+    "include/image.hpp",
+    "include/orientation.hpp",
+    "include/region_proposal.hpp"
+  ],
+  "tests": {
+    "cpp": 4,
+    "classical_python": 14,
+    "hybrid_python": 5,
+    "passed": true
+  },
+  "frozen_hashes_verified": 22,
+  "frozen_metric_scopes_recomputed": 5,
+  "runtime": {
+    "runs": [
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "improved",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "roi",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/012bc059cd9ffa4ec383.pgm",
+        "model": "hybrid",
+        "boxes": 6,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "improved",
+        "boxes": 3,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "roi",
+        "boxes": 1,
+        "matches_frozen_predictions": true
+      },
+      {
+        "image": "test/023539c4cc08a1c9d785.pgm",
+        "model": "hybrid",
+        "boxes": 0,
+        "matches_frozen_predictions": true
+      }
+    ],
+    "box_tolerance_pixels": 0.02,
+    "score_tolerance": 0.002,
+    "scope": "Public commands, local frozen weights, CPU; two previously evaluated test images. No training or quality improvement claim.",
+    "all_hog_scores": {
+      "frames": 847,
+      "boxes": 3418,
+      "max_score_error": 0.0
+    }
+  },
+  "retained_benchmarks_unchanged": {
+    "reports/roi/benchmark.json": "90594bd41d6e7f16185c26f97cfed20d70508c76babfac877a87c460d691b0de",
+    "reports/hybrid/benchmark.json": "7a8872a4b8dbfdfab992cae57dd3837f5116f5e060f010f31bbbcd0d9c4f841b"
+  },
+  "model_files_unchanged": true,
+  "source_sha256": {
+    "include/features.hpp": "bad17e1fc5c6c7bc69899493d56f698088713ee7bf21ec0d81908ed2c11185ff",
+    "include/image.hpp": "1e2ac995088b36287506973b6dd083110c2bae044ab24370c41aa567da0e8492",
+    "include/detector.hpp": "a0aa3b3a7d2677a0541859c7022624d1f421f8b54a29f8d84886fc3f431cc59b",
+    "include/HOG.hpp": "e64d05fc6dcc99b0a9f3a32551cd636804fd7be9c28979e542e016f8f56c5428",
+    "include/orientation.hpp": "27aff9639f4d0ce6a0e9938c0b96ebb84675dc05f28bd4d810e24b5f0be1d962",
+    "include/hybrid.hpp": "1379f19cf91f599b1c4d0ee58a5cc3776cf8c7b99613166dbd4455440f8369cc",
+    "include/SVM.hpp": "4c3bd589afa3dbb1709df73c89ce967feb4ab35a3d11bc947de5c18d7ce1e664",
+    "include/region_proposal.hpp": "b98786aa2f27aab35b529a3695e5115842acee35442a29095aa93025e9a5360d",
+    "include/accelerate.hpp": "52207e32d5712ef354420e335a660f7ec6f812eca4ce123e6bca79f9a3ec40f3",
+    "include/detail/HOG.tpp": "1dd93443ad4d7bd0da5b322b74deb9a0285da9d95c11c3c810b8d023bcf2c903",
+    "include/detail/image.tpp": "e5da62ec1fe3346069d6b3aaccf467f1f5a378d0dab649456c1046e471daa856",
+    "include/detail/SVM.tpp": "50a02d3fd4bee4c199ef245f45a6a44b67841c938e6eb27a296d3ec08e30833f",
+    "src/head_network.py": "d11bba1ebcd0abfb35527451e8f77ed5152ea2ec6eab6eefd7a3d65157b9a03d",
+    "src/svm_training.py": "659201d8ced64fb774387c5ef806e9ca5481cceff204ee6609b40c6a76b061ee",
+    "src/download_data.py": "f5ff9af780532f9ba503fdc8db51fc6e2673370d1cb9d38a0ba89fa744deaeac",
+    "src/pipeline.py": "b02a5f0c13bfc91bdbddbf5d941bba364f18ff64c13a44d873eba4a087fb31e8",
+    "src/propose.cpp": "89b2cad86f044e0f263fa5e6d2ec0afff255e6704ec7dba22283ce9d00b41b94",
+    "src/hybrid_features.cpp": "f85d987a01760e68ec37f318d6c3a2a8f063963a9a06c60a2d23b7c41fa17718",
+    "src/train_roi.py": "1cf4b3442f8eb7c413bba28a8f7ae7466f2b6954d588d78f16e84e14fb730417",
+    "src/improve.py": "88345b847f44a53dd8b72faf969c286d338476c69fff4cc5b2d7f9c54c655f3a",
+    "src/roi.cpp": "1cfc28ce07c9a8e30183c5b15bc7c4af8fbfd133310073d5ee23db5b3481d3df",
+    "src/main.cpp": "2bd19ce964ac73111d668cea0e68c65a2df4da781bfe3aecc3b196d1f34c8865",
+    "src/preprocess.py": "8d5ed5b98459bd4c83b99d22fcc22c041ad0807d5a7e4e95065a7f8ece24d1f3",
+    "src/train_hybrid.py": "4b85513fd7ef013144b26cea334a09775ca3f6816d003fdd4742e7e8bec2f219",
+    "src/audit_data.py": "027525b5ed30f1336f1e8bf07b76061c3be96b4af0233964e4e460de283a0b5b",
+    "scripts/format.sh": "31ad6d35870895de4f1b1c115d7a0fca815bcb5ec74ff5f38cb393cf9f50f9df",
+    "scripts/tests.sh": "981540a3c7c8aca1e33f0f85f3b304f4cfa04124570c3820a053a11f04d99efb",
+    "scripts/prepare_data.py": "0ef77f5fcbdd7093aae2d14c555a93a2f28bc9a09b79cff70a823a00801439a9",
+    "scripts/verify_baselines.py": "c1116d2194b48e05bfb101be0242640684e785316e06dc5f8baa88e2f849c8db",
+    "scripts/verify_runtime.py": "8f49ed557a40c6c37f90e67035be8478b74adf30c5f74a65dc5fa4e0b978831d",
+    "scripts/benchmark_hybrid.py": "62d6824fdf918891fdb70953d56fb2bc8d50cae115f48a2d81b5e6ebd062990a",
+    "scripts/train.sh": "79eef64fc035f08bc9ecd755ae11d7d6676b32073c6d72a7dcf8c37a7a798f07",
+    "scripts/build.sh": "1c6f3f7224c7c2382c2f0b87fba8b9ce684713cda2da8a6283b92b5abd3297c3",
+    "scripts/report.py": "396815c00c88f4545c0b6948e4adca897f1daaad858bb560bc9a75b7f267a047",
+    "tests/test_resize.cpp": "d6507949b2f041fc794f98515b61d699b38d221b843e82e419afa8684bca008b",
+    "tests/test_roi.cpp": "5434dcd8135fb2ab79c39fbdf37f8774e15d75cade1797bff8c3b9786c4ef947",
+    "tests/test_pipeline.py": "f17744f1c7f08e2066ed70098e41cae5f8df93005bb97530bfd1084eae4516f0",
+    "tests/test_roi.py": "e8d43a5c6742cbc028a5b656d62bf88a65f7d771c0fac44a3d6efa30b4b7bc65",
+    "tests/test_hog.cpp": "830e7cfa764dfd1e20ef9c65585158c1489f841e25a27122a7b19d40e7de48e7",
+    "tests/CMakeLists.txt": "f6a2d097c48e238ee611239b4d6d36a3fb2ec034ae4e5734d0775fc89136af4b",
+    "tests/test_core.cpp": "d0c765b8969946794581cfae775139a340857a2223da2d4534c6e7196fea8248",
+    "tests/hybrid/test_hybrid.py": "6788a7e98543672df395ff142cfa817420341af565982ac4755fe53c850ce452"
+  },
+  "test_log_sha256": "f5eec729f8f8aee87044ae51abfebcbb19dd662844e53c77bd35124cb61e90ee",
+  "scope_limits": "Workspace build and local real-image regression on this host; no retraining or new quality benchmark."
+}

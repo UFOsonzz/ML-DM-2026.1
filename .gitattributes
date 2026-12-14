@@ -1,0 +1,7 @@
+# Preserve generated model/report bytes; avoid meaningless text diffs.
+*.svm binary
+*.pt binary
+*.pdf binary
+*.jpg binary
+*.png binary
+*.gz binary

@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.25)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(helmet_tests LANGUAGES CXX)
+    enable_testing()
+    add_library(helmet INTERFACE)
+    target_compile_features(helmet INTERFACE cxx_std_23)
+    target_include_directories(helmet INTERFACE .. ../include)
+    find_package(OpenMP REQUIRED)
+    target_link_libraries(helmet INTERFACE OpenMP::OpenMP_CXX)
+endif()
+
+foreach(name IN ITEMS core hog resize roi)
+    add_executable(test_${name} test_${name}.cpp)
+    target_link_libraries(test_${name} PRIVATE helmet)
+    add_test(NAME ${name} COMMAND test_${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=4")
+endforeach()

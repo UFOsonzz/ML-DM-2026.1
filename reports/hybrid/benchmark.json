@@ -1,0 +1,85 @@
+{
+  "cpu": "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz",
+  "device": "cpu",
+  "model_load_seconds_excluding_imports": 0.07793255000069621,
+  "torch": "2.15.0+cpu",
+  "runs": [
+    {
+      "image": "val/0079292d3051535b6a47.pgm",
+      "threads": 1,
+      "median_ms": 33.657759999186965,
+      "times_ms": [
+        35.438097998849116,
+        33.58000299886044,
+        33.494295999844326,
+        34.024406000753515,
+        33.657759999186965
+      ]
+    },
+    {
+      "image": "val/000d44d833ae7f433b02.pgm",
+      "threads": 1,
+      "median_ms": 33.105741998952,
+      "times_ms": [
+        33.105741998952,
+        33.3902920010587,
+        32.67949899964151,
+        34.95205899889697,
+        33.00769899942679
+      ]
+    },
+    {
+      "image": "val/007927eb65c964605166.pgm",
+      "threads": 1,
+      "median_ms": 34.424034998664865,
+      "times_ms": [
+        34.424034998664865,
+        38.59912699954293,
+        34.640328000023146,
+        34.31879699928686,
+        33.86575799959246
+      ]
+    },
+    {
+      "image": "val/0079292d3051535b6a47.pgm",
+      "threads": 4,
+      "median_ms": 34.07954199974483,
+      "times_ms": [
+        33.28777800015814,
+        30.177659000401036,
+        34.30991799905314,
+        37.757247999252286,
+        34.07954199974483
+      ]
+    },
+    {
+      "image": "val/000d44d833ae7f433b02.pgm",
+      "threads": 4,
+      "median_ms": 31.73590400001558,
+      "times_ms": [
+        33.09718899981817,
+        30.21591200013063,
+        32.7368230009597,
+        31.728645000839606,
+        31.73590400001558
+      ]
+    },
+    {
+      "image": "val/007927eb65c964605166.pgm",
+      "threads": 4,
+      "median_ms": 34.31589700085169,
+      "times_ms": [
+        30.4871419994015,
+        38.92654099945503,
+        35.645677000502474,
+        33.2709310005157,
+        34.31589700085169
+      ]
+    }
+  ],
+  "mean_of_image_medians_ms": {
+    "1": 33.72917899893461,
+    "4": 33.37711433353737
+  },
+  "scope": "Same three validation images as old enhanced benchmark, warmup plus five runs each. Neural model stays loaded; includes JPEG decode, Pillow letterbox, neural forward/decode/NMS, temporary PGM/PPM write, C++ process/model startup and manual HOG/SVM, excludes annotation rendering. Model load measured separately and Python/PyTorch import startup excluded. Old baseline measurements include process startup and use different preprocessing paths, so this is not an exactly matched throughput comparison. HDD/background/thermal state uncontrolled; not sustained FPS."
+}
