@@ -4,7 +4,7 @@
 
 Khó khăn chính nằm ở kích thước đầu nhỏ, che khuất và sự thay đổi góc nhìn. Trong ảnh chụp gần, mũ chiếm phần lớn khung hình; trong camera giao thông, đầu có thể chỉ rộng vài pixel. Tóc, cây và các chi tiết trên đường có đường biên dễ gây nhầm khi chỉ dùng đặc trưng hình dạng cục bộ.
 
-Nhóm bắt đầu với HOG và SVM tuyến tính, lần lượt thay cách tìm vùng đầu bằng sliding window, ROI và mạng khoanh vùng học sâu. Kết quả của ba cấu hình giúp xác định giới hạn của đặc trưng thủ công. Trọng tâm tiếp theo là tự xây dựng hai cấu hình TinyYOLO bằng C++20, từ tensor và lan truyền ngược đến huấn luyện, giải mã khung và đánh giá. YOLOv8s khởi tạo từ trọng số COCO được dùng làm mốc đối chiếu.
+Nhóm bắt đầu với HOG và SVM tuyến tính, lần lượt thay cách tìm vùng đầu bằng sliding window, ROI và mạng khoanh vùng học sâu. Kết quả của ba cấu hình giúp xác định giới hạn của đặc trưng thủ công. Với hai cấu hình TinyYOLO, nhóm tự cài đặt tensor, convolution, backpropagation, training loop, bộ decode và đánh giá bằng C++20. YOLOv8s khởi tạo từ trọng số COCO được dùng làm baseline.
 
 \subsection{Nguồn dữ liệu và chuẩn hóa nhãn}
 Bộ dữ liệu \emph{Helmet and Number Plate Detection for Motorbike Safety}, workspace Hello OG trên Roboflow, phiên bản 1, được công bố theo CC BY 4.0~\cite{dataset}. Ảnh có bốn lớp ban đầu: bike, helmet, no-helmet và number-plate. Pipeline YOLO giữ hai lớp vùng đầu, ánh xạ helmet thành 0 và no-helmet thành 1; chỉ đưa vào tập xử lý các ảnh còn nhãn mục tiêu.
@@ -24,7 +24,7 @@ Test & 834 & 1.786 & 817 & 2.603\\
 Nhãn được lưu dưới dạng \code{class cx cy w h}, với tọa độ chuẩn hóa theo chiều rộng và chiều cao ảnh. Khi resize hoặc biến đổi ảnh trong huấn luyện, khung bao được biến đổi cùng ảnh. Python phụ trách tải dữ liệu và chuẩn hóa cấu trúc thư mục; C++ đọc ảnh bằng \code{stb_image}, nội suy song tuyến tính và đưa pixel về miền $[0,1]$.
 
 \nextpage
-\subsection{Đặc điểm dữ liệu và giao thức đánh giá}
+\subsection{Đặc điểm dữ liệu và cách đánh giá}
 Trên tập train của YOLO, lớp helmet chiếm 69,8\% số box. Kích thước trung bình của box xấp xỉ $0{,}065\times0{,}103$ theo tọa độ chuẩn hóa, tương ứng khoảng $21\times33$ pixel khi đưa ảnh về $320\times320$. Trên test, 1.246/2.603 box (47,87\%) có diện tích nhỏ hơn 0,25\% diện tích ảnh; cạnh tương đương của chúng nhỏ hơn 16 pixel ở đầu vào 320. Đặc điểm này chi phối lựa chọn độ phân giải và các tầng dự đoán.
 \fig{dataset_distribution.pdf}{1}{Phân bố nhãn và kích thước box, thống kê trực tiếp từ nhãn nguồn.}
 

@@ -1,4 +1,6 @@
-# Báo cáo IT3190 — Nhóm 4
+# Helmet detection with machine learning and YOLO
+
+Báo cáo IT3190 — Nhóm 4.
 
 `report.pdf` là bản báo cáo, biên soạn trên nhánh `report/it3190-group4` từ `main` (`476aabf`). Nguồn LaTeX ở `main.tex` và `chapters/`; bìa, khung đôi, logo và lề kế thừa template `bt3.zip` do người dùng cung cấp. Nội dung viết theo mã nguồn, checkpoint, log và prediction hiện có; không huấn luyện lại mô hình trong bước viết báo cáo.
 

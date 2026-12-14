@@ -26,6 +26,7 @@ def main():
     assert len(pages) == 23, len(pages)
     assert all(len(p.strip()) > 400 for p in pages), "Sparse or overflow page"
     cover = " ".join(pages[0].split())
+    assert "Helmet detection with machine learning and YOLO" in cover
     for item in ["IT3190", "PGS. TS Thân Quang Khoát", "Nhóm 4", "Trần Lê Ngọc Tâm",
                  "Nguyễn Phong", "Bùi Tuấn Đạt", "Nguyễn Hồng Đạt", "202416346",
                  "202400066", "202400096", "202416153"]:

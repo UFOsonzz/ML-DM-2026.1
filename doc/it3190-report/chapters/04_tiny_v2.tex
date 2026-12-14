@@ -1,7 +1,7 @@
 \nextpage
-\section{TinyYOLO v2: phát hiện đa tỉ lệ}
-\subsection{Backbone residual và FPN ba tầng}
-TinyYOLO v2 giữ đầu vào $320\times320$ và dùng các khối residual ở ba độ phân giải. Mỗi ResBlock tính $y=\operatorname{LeakyReLU}(F(x)+x)$, trong đó $F$ gồm hai tích chập $3\times3$ có BatchNorm. Nhánh cộng trực tiếp giúp gradient truyền qua các tầng, đồng thời duy trì đặc trưng từ đầu vào của khối.
+\section{TinyYOLO v2}
+\subsection{Residual backbone và FPN}
+TinyYOLO v2 giữ đầu vào $320\times320$ và dùng các khối residual ở ba độ phân giải. Mỗi ResBlock tính $y=\operatorname{LeakyReLU}(F(x)+x)$, trong đó $F$ gồm hai convolution $3\times3$ có BatchNorm. Nhánh cộng trực tiếp giúp gradient truyền qua các tầng, đồng thời duy trì đặc trưng từ đầu vào của khối.
 
 Neck dùng cấu trúc top-down và các kết nối ngang theo ý tưởng FPN~\cite{fpn}. Đặc trưng sâu được giảm số kênh bằng Conv $1\times1$, upsample hai lần rồi nối với đặc trưng có độ phân giải cao hơn. Conv $3\times3$ sau concat trộn thông tin ngữ cảnh và vị trí. Ba head cùng dự đoán vị trí, objectness và hai lớp.
 
@@ -32,7 +32,7 @@ P3 có stride 8 nên giữ được thông tin định vị tốt hơn cho đầ
 Mạng có 2.953.359 tham số, khoảng 1,9965 GFLOPs và checkpoint 11,28 MiB. Số tham số tăng khoảng ba lần so với v1, trong khi phép toán forward tăng khoảng 1,73 lần. Việc phân bố các nhánh ở nhiều độ phân giải giúp mở rộng đầu dự đoán trong một mô hình vẫn đủ nhỏ để huấn luyện trên CPU.
 
 \nextpage
-\subsection{Anchors và gán nhãn theo kích thước}
+\subsection{Anchors và target assignment}
 Chín anchors được xác định bằng K-means trên kích thước box train, rồi chia thành ba nhóm theo tỉ lệ. Chúng biểu diễn chiều rộng và chiều cao chuẩn hóa theo ảnh. Những anchor nhỏ nhất đi với P3; P5 chứa cả anchor cho các ảnh chụp sát đầu.
 
 \begin{table}[H]\centering\caption{Anchors của v2, quy đổi sang pixel ở đầu vào 320.}
@@ -59,10 +59,10 @@ c_x&=\frac{j+2\sigma(t_x)-0{,}5}{S}, &
 c_y&=\frac{i+2\sigma(t_y)-0{,}5}{S},\\
 w&=a_w[2\sigma(t_w)]^2, & h&=a_h[2\sigma(t_h)]^2.
 \end{align*}
-Khoảng dự đoán tâm mở rộng qua biên ô; kích thước được học quanh anchor thay vì toàn miền kích thước ảnh. Các công thức được dùng thống nhất trong loss và giải mã suy luận.
+Khoảng dự đoán tâm mở rộng qua biên ô; kích thước được học quanh anchor thay vì toàn miền kích thước ảnh. Các công thức được dùng thống nhất trong loss và giải mã inference.
 
 \nextpage
-\subsection{CIoU và objectness gắn với chất lượng khung}
+\subsection{CIoU loss và IoU-aware objectness}
 V2 dùng Complete IoU để tính đồng thời độ chồng lấp, khoảng cách tâm và chênh lệch tỉ lệ khung~\cite{ciou}. Với dự đoán $B$ và nhãn $G$:
 \begin{align*}
 L_{\mathrm{CIoU}}&=1-\operatorname{IoU}(B,G)+\frac{\rho^2(\mathbf b,\mathbf g)}{c^2}+\alpha v,\\
@@ -92,7 +92,7 @@ Việc chuẩn hóa riêng theo số positive giúp loss box và lớp không b�
 CIoU, objectness, gán anchor và FPN được thay đổi cùng nhau trong v2. Chênh lệch điểm cuối phản ánh hiệu quả của toàn bộ cấu hình; để xác định đóng góp riêng của từng thành phần cần các thí nghiệm loại bỏ từng cải tiến với cùng ngân sách huấn luyện.
 
 \nextpage
-\subsection{Tăng cường dữ liệu và lịch học}
+\subsection{Data augmentation và learning rate schedule}
 V1 chủ yếu học từ ảnh lật ngang và thay đổi độ sáng. V2 bổ sung các biến đổi làm thay đổi kích thước, vị trí và ngữ cảnh của đầu, nhằm tăng số tình huống xuất hiện của vật thể nhỏ trong quá trình train.
 
 \begin{table}[H]\centering\caption{Thiết lập huấn luyện của v2.}
@@ -111,7 +111,7 @@ Lật ngang & Xác suất 0,5\\
 \bottomrule
 \end{tabularx}\end{table}
 
-Mosaic ghép bốn ảnh lên cùng canvas. Mỗi box được co giãn, dịch chuyển và cắt theo vùng ảnh tương ứng; các box quá nhỏ sau cắt được lọc. Cảnh ghép tạo nhiều đầu và nền hơn trong một mẫu train. Random scale/translate còn thay đổi vị trí đầu trong ô, giúp mô hình ít phụ thuộc vào bố cục cố định. Các epoch cuối bỏ Mosaic để mô hình thích nghi trở lại với phân bố ảnh suy luận.
+Mosaic ghép bốn ảnh lên cùng canvas. Mỗi box được co giãn, dịch chuyển và cắt theo vùng ảnh tương ứng; các box quá nhỏ sau cắt được lọc. Cảnh ghép tạo nhiều đầu và nền hơn trong một mẫu train. Random scale/translate còn thay đổi vị trí đầu trong ô, giúp mô hình ít phụ thuộc vào bố cục cố định. Các epoch cuối bỏ Mosaic để mô hình thích nghi trở lại với phân bố ảnh inference.
 
 Đầu vào C++ được nội suy song tuyến tính và ghi trực tiếp vào NCHW. Các biến đổi màu thực hiện trên pixel RGB trước khi đưa về $[0,1]$. Chỉ tập train áp dụng augmentation; validation và test dùng cùng phép resize xác định.
 
@@ -122,4 +122,4 @@ Trong warmup, learning rate tăng tuyến tính từ 10\% mức cực đại lê
 \]
 Bộ tối ưu AdamW cập nhật sau mỗi batch. Checkpoint tốt nhất được chọn theo validation mAP@0.5; patience kiểm soát dừng sớm khi chỉ số này không tăng. Lần chạy được lưu hoàn thành 80 epoch, chọn epoch 78 với validation mAP@0.5 bằng 76,22\%. Tổng thời gian train và validation là 6.315,29 giây trên CPU 12 luồng.
 
-Checkpoint v2 dùng magic \code{YOL2}, lưu kích thước ảnh, cấu hình anchors, các trọng số và running statistics của BatchNorm. Việc đóng gói cấu hình cùng trọng số giúp chương trình suy luận khôi phục đúng số tầng và cách giải mã.
+Checkpoint v2 dùng magic \code{YOL2}, lưu kích thước ảnh, cấu hình anchors, các trọng số và running statistics của BatchNorm. Việc đóng gói cấu hình cùng trọng số giúp chương trình inference khôi phục đúng số tầng và cách giải mã.
