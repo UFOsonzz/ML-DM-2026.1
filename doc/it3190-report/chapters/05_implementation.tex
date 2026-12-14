@@ -1,6 +1,6 @@
 \nextpage
-\section{Triển khai C++ và tối ưu CPU}
-\subsection{Tensor layout và convolution}
+\section{Cài đặt và tối ưu trên CPU}
+\subsection{Tensor và convolution}
 Các thành phần học sâu được cài đặt trong \code{src/yolo_cpp/}. Cấu trúc \code{Tensor} chứa shape $(N,C,H,W)$ cùng hai mảng \code{std::vector<float>} liên tiếp cho giá trị và gradient. Phần tử $(n,c,h,w)$ có chỉ số
 \[
 \operatorname{idx}(n,c,h,w)=((nC+c)H+h)W+w.
@@ -21,7 +21,7 @@ db_c\mathrel{+}=\sum_q dY_{cq}.
 
 Wrapper \code{sgemm} hỗ trợ các tổ hợp chuyển vị. Trên macOS, nó gọi \code{cblas_sgemm} của Apple Accelerate. Trên Linux, nhánh C++ tính trực tiếp, với thứ tự vòng lặp $i\to k\to j$ cho trường hợp hai ma trận không chuyển vị để đọc tuần tự hàng của $B$ và $C$. Buffer và bước truy cập được truyền rõ qua leading dimension.
 
-\begin{table}[H]\centering\caption{Các thư viện và phạm vi sử dụng trong nhánh TinyYOLO.}
+\begin{table}[H]\centering\caption{Các thư viện sử dụng cho TinyYOLO.}
 \begin{tabularx}{\linewidth}{lY}
 \toprule
 Thành phần & Vai trò\\
@@ -62,12 +62,12 @@ Weight decay được áp dụng cho tensor trọng số convolution; bias và c
 Đối với FPN, backward phải gom đủ gradient từ head tại mỗi tầng và nhánh upsample truyền xuống. Code tách gradient concat, cộng gradient các nhánh rồi mới truyền về backbone. Kiểm chứng toàn mạng tập trung vào phép gom nhánh này vì sai một nhánh vẫn có thể tạo loss giảm trong vài batch đầu.
 
 \nextpage
-\subsection{Multithreading và quản lý buffer}
+\subsection{Xử lý đa luồng}
 Nhánh YOLO dùng một ThreadPool C++20 chung cho nạp batch và các phép toán theo ảnh hoặc kênh. Các worker tồn tại xuyên suốt quá trình huấn luyện. \code{parallel_for_chunks} chia vùng chỉ số độc lập cho từng luồng; luồng gọi cũng xử lý một phần việc, sau đó đợi các worker hoàn tất. Lời gọi lồng bên trong worker được thực hiện tuần tự để tránh chờ phụ thuộc lẫn nhau.
 
 Trong Conv backward, mỗi chunk dùng buffer riêng cho $dW$, $db$ và gradient cột. Các buffer tham số được cộng lại sau khi worker kết thúc. Cách tổ chức này tránh ghi đồng thời vào cùng trọng số và giữ vòng lặp tính toán không phải khóa từng phần tử. BatchNorm, kích hoạt, pooling và các phép ghép đặc trưng cũng chia theo các đoạn chỉ số độc lập.
 
-\fig{threads.pdf}{.96}{Khảo sát CPU TinyYOLO v1, batch 16, đầu vào 320, trên máy Apple M5 Pro trong log thực nghiệm. Mỗi điểm là thời gian một batch train.}
+\fig{threads.pdf}{.96}{Thời gian mỗi batch theo số luồng CPU: TinyYOLO v1, batch 16, ảnh $320\times320$, Apple M5 Pro.}
 
 Ở một luồng, thời gian batch ghi nhận 531,5 ms; với 12 luồng là 122,26 ms, tương ứng tăng tốc khoảng 4,35 lần. Tại 12 luồng, thời gian nạp batch, forward và backward lần lượt khoảng 4,48; 52,65 và 65,13 ms. Tốc độ không tăng tuyến tính theo số luồng vì còn chi phí đồng bộ, băng thông bộ nhớ và nhân ma trận trong backend.
 
@@ -83,7 +83,7 @@ g_i^{num}=\frac{L(\theta_i+\delta)-L(\theta_i-\delta)}{2\delta}.
 \]
 Chương trình \code{grad_check} kiểm tra riêng đầu vào và tham số các tầng. Với loss, nó đối chiếu trực tiếp gradient theo logits; với toàn mạng, nó kiểm tra hướng gradient qua các nhánh FPN. Bước sai phân và ngưỡng được chọn theo phép toán để hạn chế nhiễu số học float32.
 
-\begin{table}[H]\centering\caption{Kết quả grad\_check v2 trên Apple Accelerate.}
+\begin{table}[H]\centering\caption{Kiểm tra gradient của TinyYOLO v2 trên Apple Accelerate.}
 \small
 \begin{tabularx}{\linewidth}{Yll}
 \toprule

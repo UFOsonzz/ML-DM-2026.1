@@ -17,7 +17,7 @@ Mỗi vùng lưu số pixel, hình chữ nhật bao quanh, histogram màu và t�
 
 Các box được ánh xạ về ảnh gốc, cắt ảnh xám $64\times64$, tính HOG và chấm hai SVM. Bộ Head của ROI học từ chính proposals, với 1.600 ảnh train và các vùng nền khó; bộ phân loại mũ được giữ cố định để quan sát ảnh hưởng của bước khoanh vùng.
 
-\fig{roi_predictions.pdf}{.49}{ROI trên cùng các ảnh minh họa. Phân đoạn tạo được vùng bao đầu ở một số ảnh, nhưng vẫn đề xuất chi tiết nền hoặc vùng đầu chưa khít.}
+\fig{roi_predictions.pdf}{.49}{Kết quả dự đoán của ROI + HOG--SVM trên cùng ba ảnh.}
 
 Head $F_1$ tăng lên 28,87\%, mAP@0.5 đạt 6,38\%. Trên validation, proposals bao phủ 81,75\% đầu ở IoU 0,5 nhưng chỉ 34,48\% ở IoU 0,75, với trung bình gần 5.000 proposals/ảnh. Thuật toán gộp vùng còn thiếu ngữ nghĩa về đầu người; tìm nhiều vùng cũng làm tăng chi phí trích HOG. Điều này dẫn đến hướng dùng mạng học đặc trưng để khoanh vùng.
 
@@ -27,7 +27,7 @@ Hybrid sử dụng backbone MobileNetV3-Small khởi tạo từ ImageNet và m�
 
 Từng vùng được cắt về $64\times64$, trích HOG có nội suy theo vị trí cell và đưa vào SVM tuyến tính phân loại mũ. Cấu hình được giữ trong báo cáo dùng HOG thuần. Ngưỡng Head là 0,2, NMS 0,5; số box đầu ra phụ thuộc số vùng vượt ngưỡng. Phần khoanh vùng dùng PyTorch, còn crop, HOG và chấm SVM nằm trong C++.
 
-\fig{hybrid_predictions.pdf}{.47}{Hybrid trên cùng các ảnh: mạng khoanh vùng hỗ trợ tìm đầu, trong khi các vùng lệch vị trí và sai lớp vẫn xuất hiện.}
+\fig{hybrid_predictions.pdf}{.47}{Kết quả dự đoán của Hybrid + HOG--SVM trên cùng ba ảnh.}
 
 Head recall đạt 51,84\%, cao hơn ROI, nhưng precision là 28,58\%. Head $F_1$ đạt 36,85\%; mAP@0.5 hai lớp đạt 9,39\%. AP của no-helmet chỉ đạt 0,69\%, cho thấy tăng khả năng tìm đầu chưa giải quyết được bước nhận dạng lớp. Trên crop đầu gán nhãn chuẩn, SVM dùng trong ROI có accuracy 65,77\%; khả năng phân loại cũng còn hạn chế ngay khi vị trí đã biết.
 

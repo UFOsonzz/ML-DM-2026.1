@@ -24,7 +24,7 @@ Neck dùng cấu trúc top-down và các kết nối ngang theo ý tưởng FPN~
 \draw[->] (f4)--node[right,font=\scriptsize]{Conv $1\times1$ + up}(f3);
 \draw[->] (f3)--(h3);\draw[->] (f4)--(h4);\draw[->] (f5)--(h5);
 \end{tikzpicture}
-\caption{Luồng đặc trưng TinyYOLO v2; kích thước bỏ qua chiều batch. Mỗi head có ba anchors, mỗi anchor xuất bảy giá trị.}
+\caption{Kiến trúc TinyYOLO v2. Kích thước feature map theo dạng $C\times H\times W$; mỗi head có ba anchors, mỗi anchor xuất bảy giá trị.}
 \end{figure}
 
 P3 có stride 8 nên giữ được thông tin định vị tốt hơn cho đầu nhỏ; P4 và P5 cung cấp hai mức cho vật thể vừa và lớn. Tổng số vị trí anchor trước lọc là $3(40^2+20^2+10^2)=6.300$ trên mỗi ảnh. Dự đoán ở nhiều tầng được hợp nhất rồi NMS theo lớp.
@@ -73,7 +73,7 @@ v&=\frac{4}{\pi^2}\left(\arctan\frac{w_G}{h_G}-\arctan\frac{w_B}{h_B}\right)^2,\
 
 Objectness của một positive dùng target bằng IoU hiện tại giữa dự đoán và nhãn, được tách khỏi nhánh gradient của target. Một khung khớp vị trí tốt sẽ được khuyến khích có điểm cao hơn khung chỉ xác định gần đúng vùng đầu. Ở đầu ra, bias objectness khởi tạo $-4{,}5$, tương ứng xác suất khoảng 1,1\%, để số lượng lớn ô nền không tạo confidence cao ngay từ đầu.
 
-\begin{table}[H]\centering\caption{Các trọng số và phép chuẩn hóa loss trong mã v2.}
+\begin{table}[H]\centering\caption{Trọng số và cách chuẩn hóa loss của TinyYOLO v2.}
 \begin{tabularx}{\linewidth}{Y Y}
 \toprule
 Thành phần & Thiết lập\\
@@ -92,10 +92,10 @@ Việc chuẩn hóa riêng theo số positive giúp loss box và lớp không b�
 CIoU, objectness, gán anchor và FPN được thay đổi cùng nhau trong v2. Chênh lệch điểm cuối phản ánh hiệu quả của toàn bộ cấu hình; để xác định đóng góp riêng của từng thành phần cần các thí nghiệm loại bỏ từng cải tiến với cùng ngân sách huấn luyện.
 
 \nextpage
-\subsection{Data augmentation và learning rate schedule}
+\subsection{Data augmentation và cấu hình huấn luyện}
 V1 chủ yếu học từ ảnh lật ngang và thay đổi độ sáng. V2 bổ sung các biến đổi làm thay đổi kích thước, vị trí và ngữ cảnh của đầu, nhằm tăng số tình huống xuất hiện của vật thể nhỏ trong quá trình train.
 
-\begin{table}[H]\centering\caption{Thiết lập huấn luyện của v2.}
+\begin{table}[H]\centering\caption{Cấu hình huấn luyện TinyYOLO v2.}
 \begin{tabularx}{\linewidth}{Y Y}
 \toprule
 Thuộc tính & Giá trị\\
