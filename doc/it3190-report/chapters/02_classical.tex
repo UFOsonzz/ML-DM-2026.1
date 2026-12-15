@@ -31,7 +31,7 @@ S(A,B)={}&\frac13\sum_{j=1}^{24}\min(h_{A,j},h_{B,j})
 \end{align*}
 Ở đây $h$ là histogram 8 bin mỗi kênh RGB, chuẩn hóa theo số pixel; $N$ là diện tích ảnh và $R_{AB}$ là hình chữ nhật bao cả hai vùng. Ba thành phần lần lượt ưu tiên màu gần nhau, vùng nhỏ và khung bao ít khoảng trống. Hàng đợi ưu tiên chọn cặp có $S$ lớn nhất.
 
-Box của các vùng qua nhiều bước gộp, box có padding và phần trên của vùng cao được dùng làm proposals. Sau lọc hình học, mỗi proposal được cắt về $64\times64$, trích HOG và chấm hai SVM. SVM Head học từ proposals của 1.600 ảnh train cùng các vùng nền khó; bộ phân loại mũ dùng cùng trọng số với sliding window.
+Box của các vùng qua nhiều bước gộp, box có padding và phần trên của vùng cao được dùng làm proposals. Sau lọc hình học, mỗi proposal được cắt về $64\times64$, trích xuất đặc trưng bằng HOG và phân loại bằng SVM. SVM Head học từ proposals của 1.600 ảnh train cùng các vùng nền khó; bộ phân loại mũ dùng cùng trọng số với sliding window.
 
 \fig{roi_predictions.pdf}{.80}{Kết quả ROI + HOG--SVM. Hàng trên: nhãn gốc; hàng dưới: dự đoán.}
 
