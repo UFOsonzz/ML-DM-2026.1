@@ -81,4 +81,4 @@ Validation loss & 6,6626 (epoch 8, thấp nhất) & 10,2009 (epoch 50)\\
 
 Train loss tiếp tục giảm trong khi validation loss tăng sau giai đoạn đầu, cho thấy khả năng khớp dữ liệu train không chuyển đầy đủ sang validation. MSE trên tọa độ cũng có thể giảm mà IoU của các đầu nhỏ vẫn thấp: cùng một độ lệch vài pixel tạo ảnh hưởng lớn hơn nhiều với một box nhỏ.
 
-Từ các quan sát này, v2 mở rộng đồng thời khả năng biểu diễn và cơ chế học: giữ đặc trưng độ phân giải cao, dự đoán nhiều kích thước bằng anchors, tối ưu trực tiếp theo IoU và đa dạng hóa ảnh huấn luyện.
+Từ các hạn chế này, Tiny YOLO v2 bổ sung FPN đa tầng, anchor theo kích thước cụm, CIoU loss kèm IoU-aware objectness và phép tăng cường dữ liệu (Mosaic, scale/translate, đổi màu).

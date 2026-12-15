@@ -59,4 +59,4 @@ Nhãn $+1$ là helmet, $-1$ là no-helmet; $\tau_c$ được chọn trên valida
 
 \fig{hybrid_predictions.pdf}{.80}{Kết quả Hybrid + HOG--SVM. Hàng trên: nhãn gốc; hàng dưới: dự đoán.}
 
-Head recall đạt 51,84\%, precision 28,58\%, $F_1$ 36,85\%; mAP@0.5 hai lớp đạt 9,39\%. AP no-helmet là 0,69\%. Trên crop đầu gán nhãn chuẩn, SVM của ROI đạt accuracy 65,77\%. Cả định vị và phân loại đều còn hạn chế: proposal lệch làm crop mất thông tin, còn HOG khó tách mũ và tóc ở đầu nhỏ. YOLO học trực tiếp đặc trưng phục vụ cả vị trí lẫn lớp trên toàn ảnh.
+Head recall đạt 51,84\%, precision 28,58\%, $F_1$ 36,85\%; mAP@0.5 hai lớp đạt 9,39\%. AP no-helmet là 0,69\%. Trên crop đầu gán nhãn chuẩn, SVM của ROI đạt accuracy 65,77\%. Cả định vị và phân loại đều còn hạn chế: proposal lệch làm crop mất thông tin, còn HOG khó tách mũ và tóc ở đầu nhỏ. Do hạn chế của đề xuất vùng rời rạc và đặc trưng HOG tách biệt, nhóm chuyển sang huấn luyện mạng YOLO dự đoán trực tiếp cả vị trí và nhãn lớp trên toàn khung hình.
