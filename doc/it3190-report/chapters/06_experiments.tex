@@ -23,7 +23,6 @@ Tổng thời gian (phút) & 45,06 & 105,25\\
 
 V2 có nhiều tham số hơn, nhiều positive slots và cách chuẩn hóa loss khác, nên không so trực tiếp độ lớn loss giữa hai mạng. Chỉ số mAP và đường cong theo từng phiên bản là cơ sở để đánh giá hội tụ. Cùng với các ảnh prediction, mức tăng validation cho thấy cấu hình đa tầng phù hợp hơn với đặc điểm đầu nhỏ và đông người.
 
-\nextpage
 \subsection{Ảnh hưởng của confidence threshold}
 \fig{tiny_v2_predictions.pdf}{1}{Kết quả TinyYOLO v2 trên cùng ba ảnh test, confidence 0,25. Khung xanh biểu diễn helmet, khung đỏ biểu diễn no-helmet.}
 
@@ -44,11 +43,10 @@ Confidence 0,05 giữ nhiều box điểm thấp, có ích để xây dựng đ�
 
 Các giá trị trong bảng được dùng để phân tích độ nhạy ngưỡng. Muốn triển khai một điểm vận hành cố định, cần chọn ngưỡng trên validation theo chi phí bỏ sót và báo nhầm, rồi đánh giá một lần trên tập test độc lập. Kết quả tại ngưỡng 0,55 được đo trong khảo sát trên tập test.
 
-\nextpage
 \subsection{YOLOv8s pretrained}
 YOLOv8s của Ultralytics có backbone và neck multi-scale, head phát hiện anchor-free và cơ chế học vị trí hiện đại~\cite{ultralytics}. Nhóm khởi tạo từ trọng số COCO rồi fine-tune trên cùng tập hai lớp dùng cho TinyYOLO. Đầu vào $640\times640$ được letterbox, giữ nhiều pixel cho các đầu nhỏ hơn đầu vào 320 của TinyYOLO.
 
-Lần chạy dùng 50 epoch, batch 16, patience 15, seed 0 và optimizer tự chọn của Ultralytics; cấu hình khai báo \code{lr0=0.01}, weight decay $5\times10^{-4}$, tắt Mosaic trong 10 epoch cuối. Huấn luyện dùng MPS, mất 11.543,60 giây. Best validation mAP@0.5 trong log là 93,62\% tại epoch 46. Checkpoint dùng đánh giá test nằm ở \code{weights/yolov8s_helmet_best.pt}.
+Lần chạy dùng 50 epoch, batch 16, patience 15, seed 0 và optimizer tự chọn của Ultralytics; cấu hình khai báo \code{lr0=0.01}, weight decay $5\times10^{-4}$, tắt Mosaic trong 10 epoch cuối. Huấn luyện dùng MPS, mất 11.543,60 giây (khoảng 3,21 giờ). Best validation mAP@0.5 trong log là 93,62\% tại epoch 46. Checkpoint dùng đánh giá test nằm ở \code{weights/yolov8s_helmet_best.pt}.
 
 \fig{yolov8s_predictions.pdf}{1}{Kết quả dự đoán của YOLOv8s trên cùng ba ảnh; màu và nhãn theo Ultralytics.}
 
@@ -67,7 +65,6 @@ Trung bình & 91,79\% & 89,49\% & 94,02\% & 68,08\%\\
 
 \input{chapters/06_benchmark}
 
-\nextpage
 \subsection{So sánh các mô hình YOLO}
 \begin{table}[H]\centering\caption{Ba mô hình YOLO trên 834 ảnh test. AP của C++ dùng tích phân toàn điểm; YOLOv8s dùng metric Ultralytics.}
 \small

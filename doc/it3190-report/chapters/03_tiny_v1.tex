@@ -26,7 +26,6 @@ Nhãn được gán theo ô chứa tâm đầu. Trong một ô, box dự đoán 
 
 Toàn mạng có 986.524 tham số, khoảng 1,1508 GFLOPs cho một lần forward ở đầu vào 320. Checkpoint gồm cấu hình, trọng số và thống kê chạy của BatchNorm, dung lượng 3,77 MiB.
 
-\nextpage
 \subsection{Loss function và cấu hình huấn luyện}
 Loss của v1 gồm định vị, objectness ở box chịu trách nhiệm, objectness nền và phân loại. Phần định vị dùng sai số bình phương trên tâm và căn bậc hai kích thước:
 \begin{align*}
@@ -35,7 +34,7 @@ L_{\mathrm{coord}}=5\!\sum_{i\in\mathcal P}\big[&
 &+(\sqrt{w_i+\epsilon}-\sqrt{\hat w_i+\epsilon})^2
 +(\sqrt{h_i+\epsilon}-\sqrt{\hat h_i+\epsilon})^2\big].
 \end{align*}
-Trong đó $\mathcal P$ là các box được giao học vị trí; $x,y$ là độ lệch nội ô, $w,h$ chuẩn hóa theo ảnh. Căn bậc hai làm sai số ở kích thước nhỏ có tác động lớn hơn. Gradient được tính trực tiếp theo logit thông qua đạo hàm sigmoid.
+Trong đó $\mathcal P$ là các box được giao học vị trí; $x,y$ là độ lệch nội ô, $w,h$ chuẩn hóa theo ảnh, và $\epsilon=10^{-6}$ tránh đạo hàm vô hạn gần $0$. Căn bậc hai làm sai số ở kích thước nhỏ có tác động lớn hơn. Gradient được tính trực tiếp theo logit thông qua đạo hàm sigmoid.
 
 Objectness và phân loại dùng binary cross-entropy với logits. Để tránh tràn số khi logit lớn, cài đặt sử dụng
 \[
@@ -63,7 +62,6 @@ Test mAP@0.5 & 31,25\%\\
 
 Khi inference, score của một box bằng tích objectness và điểm lớp lớn nhất. Sau lọc confidence, NMS theo lớp loại các box có IoU trên 0,45. Đánh giá AP dùng ngưỡng confidence 0,05 để giữ các dự đoán điểm thấp trong đường Precision--Recall; hình minh họa dùng ngưỡng 0,25. Số box cuối phụ thuộc nội dung ảnh và các ngưỡng lọc.
 
-\nextpage
 \subsection{Kết quả và hạn chế}
 \fig{tiny_v1_predictions.pdf}{1}{Kết quả dự đoán của TinyYOLO v1 với confidence threshold 0,25. Xanh: helmet; đỏ: no-helmet.}
 

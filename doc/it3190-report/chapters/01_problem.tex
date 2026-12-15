@@ -23,7 +23,6 @@ Test & 834 & 1.786 & 817 & 2.603\\
 \end{table}
 Nhãn được lưu dưới dạng \code{class cx cy w h}, với tọa độ chuẩn hóa theo chiều rộng và chiều cao ảnh. Khi resize hoặc biến đổi ảnh trong huấn luyện, khung bao được biến đổi cùng ảnh. Python phụ trách tải dữ liệu và chuẩn hóa cấu trúc thư mục; C++ đọc ảnh bằng \code{stb_image}, nội suy song tuyến tính và đưa pixel về miền $[0,1]$.
 
-\nextpage
 \subsection{Đặc điểm dữ liệu và cách đánh giá}
 Trên tập train của YOLO, lớp helmet chiếm 69,8\% số box. Kích thước trung bình của box xấp xỉ $0{,}065\times0{,}103$ theo tọa độ chuẩn hóa, tương ứng khoảng $21\times33$ pixel khi đưa ảnh về $320\times320$. Trên test, 1.246/2.603 box (47,87\%) có diện tích nhỏ hơn 0,25\% diện tích ảnh; cạnh tương đương của chúng nhỏ hơn 16 pixel ở đầu vào 320. Đặc điểm này chi phối lựa chọn độ phân giải và các tầng dự đoán.
 \fig{dataset_distribution.pdf}{1}{Phân bố nhãn và kích thước box, thống kê trực tiếp từ nhãn nguồn.}

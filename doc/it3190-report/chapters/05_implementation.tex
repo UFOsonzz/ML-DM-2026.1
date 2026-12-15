@@ -33,11 +33,10 @@ CMake & Biên dịch train, eval, predict và grad\_check\\
 \bottomrule
 \end{tabularx}\end{table}
 
-\nextpage
 \subsection{Backpropagation và AdamW}
 Mỗi tầng cung cấp \code{forward} và \code{backward}; trạng thái cần cho đạo hàm được lưu sau forward. LeakyReLU lưu dấu đầu vào, MaxPool lưu chỉ số cực đại, BatchNorm lưu các giá trị chuẩn hóa. Với upsample nearest-neighbor hai lần, backward cộng bốn gradient đầu ra về một vị trí đầu vào. Concat tách gradient theo kênh; phép cộng residual truyền gradient cho cả nhánh convolution và nhánh tắt.
 
-BatchNorm huấn luyện trên $m=NHW$ phần tử mỗi kênh:
+BatchNorm~\cite{batchnorm} huấn luyện trên $m=NHW$ phần tử mỗi kênh:
 \[
 \hat x_i=\frac{x_i-\mu}{\sqrt{\sigma^2+\epsilon}},\qquad y_i=\gamma\hat x_i+\beta.
 \]
@@ -49,9 +48,9 @@ BatchNorm huấn luyện trên $m=NHW$ phần tử mỗi kênh:
 \]
 Running mean và variance cập nhật theo trung bình trượt với momentum 0,1. Khi eval, các thống kê này được cố định; checkpoint lưu chúng cùng gamma và beta. Điều này giữ cho kết quả inference không phụ thuộc thống kê của batch test hiện tại.
 
-Trọng số convolution ở các khối có kích hoạt dùng khởi tạo Kaiming với độ lệch chuẩn $\sqrt{2/\mathrm{fan\_in}}$. Head tuyến tính dùng Xavier với độ lệch chuẩn $\sqrt{2/(\mathrm{fan\_in}+\mathrm{fan\_out})}$. Các seed khởi tạo cố định hỗ trợ tái lập thí nghiệm.
+Trọng số convolution ở các khối có kích hoạt dùng khởi tạo Kaiming~\cite{kaiming} với độ lệch chuẩn $\sqrt{2/\mathrm{fan\_in}}$. Đầu ra tuyến tính dùng khởi tạo Xavier có độ lệch chuẩn $\sqrt{2/(\mathrm{fan\_in}+\mathrm{fan\_out})}$. Các seed khởi tạo cố định hỗ trợ tái lập thí nghiệm.
 
-AdamW giữ moment bậc một, bậc hai và hiệu chỉnh bias theo số bước:
+AdamW~\cite{adamw} giữ moment bậc một, bậc hai và hiệu chỉnh bias theo số bước:
 \begin{align*}
 m_t&=\beta_1m_{t-1}+(1-\beta_1)g_t, &
 v_t&=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\\
@@ -61,7 +60,6 @@ Weight decay được áp dụng cho tensor trọng số convolution; bias và c
 
 Đối với FPN, backward phải gom đủ gradient từ head tại mỗi tầng và nhánh upsample truyền xuống. Code tách gradient concat, cộng gradient các nhánh rồi mới truyền về backbone. Kiểm chứng toàn mạng tập trung vào phép gom nhánh này vì sai một nhánh vẫn có thể tạo loss giảm trong vài batch đầu.
 
-\nextpage
 \subsection{Xử lý đa luồng}
 Nhánh YOLO dùng một ThreadPool C++20 chung cho nạp batch và các phép toán theo ảnh hoặc kênh. Các worker tồn tại xuyên suốt quá trình huấn luyện. \code{parallel_for_chunks} chia vùng chỉ số độc lập cho từng luồng; luồng gọi cũng xử lý một phần việc, sau đó đợi các worker hoàn tất. Lời gọi lồng bên trong worker được thực hiện tuần tự để tránh chờ phụ thuộc lẫn nhau.
 
@@ -75,7 +73,6 @@ Một tối ưu bộ nhớ đáng chú ý là giữ kích thước đầu vào v
 
 Benchmark YOLO được thực hiện trên Apple M5 Pro với Accelerate. Backend C++ hỗ trợ Linux; tốc độ phụ thuộc bộ xử lý và phép nhân ma trận. Số luồng phù hợp trên thiết bị triển khai cần được xác định bằng phép đo với cùng batch và đầu vào.
 
-\nextpage
 \subsection{Gradient checking}
 Đạo hàm giải tích được đối chiếu với sai phân trung tâm trên tensor nhỏ:
 \[

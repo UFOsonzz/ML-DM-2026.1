@@ -1,4 +1,3 @@
-\nextpage
 \subsection{Benchmark tổng hợp}
 Sáu cấu hình được đánh giá bằng AP theo từng lớp và mAP. Bảng~\ref{tab:benchmark-all} tổng hợp kết quả test, cùng quy mô tập đánh giá cho từng nhóm mô hình.
 
@@ -21,7 +20,7 @@ YOLOv8s pretrained & 834 / 2.603 & 94,4 & 93,6 & 94,02 & 68,08\\
 \end{tabularx}
 \end{table}
 
-Nhóm HOG dùng test theo nhóm nguồn, giới hạn tối đa ba đầu gán nhãn mỗi ảnh; nhóm YOLO dùng split nguồn sau lọc hai lớp. Sliding window và ROI giữ tối đa ba dự đoán; Hybrid và YOLO giữ số box theo confidence và NMS. AP của C++ dùng tích phân toàn điểm, YOLOv8s dùng evaluator Ultralytics; dấu gạch biểu thị chỉ số chưa được đo.
+Nhóm HOG dùng test theo nhóm nguồn, giới hạn tối đa ba đầu gán nhãn mỗi ảnh; nhóm YOLO dùng split nguồn sau lọc hai lớp. Sliding window và ROI giữ tối đa ba dự đoán; Hybrid và YOLO giữ số box theo confidence và NMS. AP của C++ dùng tích phân toàn điểm, YOLOv8s dùng evaluator Ultralytics; giá trị \code{AP50} từng lớp của nhóm YOLO hiển thị $1$ chữ số thập phân theo định dạng log đánh giá, còn nhóm HOG lấy $2$ chữ số từ JSON; dấu gạch biểu thị chỉ số chưa được đo.
 
 ROI cải thiện khả năng khoanh đầu, còn Hybrid tăng recall nhưng AP no-helmet vẫn thấp. Các mô hình YOLO học cả vị trí và lớp, đạt AP cao hơn ở hai lớp trên thiết lập test tương ứng. Pretraining của MobileNetV3 và YOLOv8s, số ảnh train và cách chia dữ liệu đều ảnh hưởng đến kết quả.
 

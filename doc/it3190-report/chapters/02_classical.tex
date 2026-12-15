@@ -20,9 +20,8 @@ Với $y_i\in\{-1,+1\}$, $n$ là tổng số mẫu, $n_{y_i}$ là số mẫu l�
 
 Head $F_1$ đạt 15,79\%, mAP@0.5 đạt 3,37\%. Tóc và nền nhiều cạnh dễ bị nhận nhầm. ROI đề xuất vùng theo cấu trúc ảnh trước khi phân loại.
 
-\nextpage
 \subsection{ROI + HOG--SVM}
-ROI dùng graph segmentation và region merging trên ảnh RGB có cạnh dài tối đa 320 pixel. Mỗi pixel là một đỉnh; cạnh lân cận có trọng số là khoảng cách màu RGB. Union-find gộp các thành phần theo độ đồng nhất nội vùng và kích thước, với ba mức $k=40,120,300$.
+ROI dùng graph segmentation theo thuật toán Felzenszwalb--Huttenlocher~\cite{felzenszwalb} và region merging lấy cảm hứng từ Selective Search~\cite{uijlings} trên ảnh RGB có cạnh dài tối đa 320 pixel. Mỗi pixel là một đỉnh; cạnh lân cận có trọng số là khoảng cách màu RGB. Union-find gộp các thành phần theo độ đồng nhất nội vùng và kích thước, với ba mức $k=40,120,300$.
 
 Với hai vùng liền kề $A,B$, độ tương đồng để gộp tiếp là
 \begin{align*}
@@ -38,9 +37,8 @@ Box của các vùng qua nhiều bước gộp, box có padding và phần trên
 
 Head $F_1$ đạt 28,87\%, mAP@0.5 đạt 6,38\%. Trên validation, proposals bao phủ 81,75\% đầu tại IoU 0,5 nhưng 34,48\% tại IoU 0,75, với trung bình gần 5.000 proposals/ảnh. Màu sắc và hình học còn dễ gộp đầu với nền; Hybrid dùng một head detector học từ dữ liệu để tạo proposals.
 
-\nextpage
 \subsection{Hybrid + HOG--SVM}
-Hybrid dùng backbone MobileNetV3-Small pretrained ImageNet và head kiểu CenterNet. Backbone được cố định; head học trên 5.924 ảnh train, với đầu vào cạnh 384. Mạng xuất heatmap $H$ và bốn giá trị regression tại mỗi vị trí grid. Với stride $s=4$, box tại đỉnh heatmap $(u,v)$ được giải mã trên ảnh đầu vào bằng
+Hybrid dùng backbone MobileNetV3-Small~\cite{mobilenetv3} pretrained ImageNet và head kiểu CenterNet~\cite{centernet}. Backbone được cố định; head học trên 5.924 ảnh train, với đầu vào cạnh 384. Mạng xuất heatmap $H$ và bốn giá trị regression tại mỗi vị trí grid. Với stride $s=4$, box tại đỉnh heatmap $(u,v)$ được giải mã trên ảnh đầu vào bằng
 \[
 c_x=s(u+\sigma(t_x)),\quad c_y=s(v+\sigma(t_y)),\quad
 w=s\exp(t_w),\quad h=s\exp(t_h).
