@@ -159,7 +159,7 @@
 
     \vspace{6pt}
     {\color{rulegray}\hrule height 0.6pt}\vspace{3pt}
-    {\scriptsize\color{muted}\textbf{Lộ trình:} Bài toán \& Dữ liệu $\rightarrow$ HOG--SVM (3 cấu hình) $\rightarrow$ TinyYOLO v1 \& v2 (C++20) $\rightarrow$ Tối ưu CPU \& \code{grad_check} $\rightarrow$ Thực nghiệm \& Kết luận.}
+    {\scriptsize\color{muted}\textbf{Lộ trình:} Bài toán \& Dữ liệu $\rightarrow$ HOG--SVM $\rightarrow$ Động cơ C++20 $\rightarrow$ TinyYOLO v1 \& v2 $\rightarrow$ Thực nghiệm \& Kết luận.}
 \end{frame}
 
 % ==========================================
@@ -186,15 +186,15 @@
             \textbf{\color{hustred}2. Đặc điểm hình học \& Lưu ý đánh giá}\\[3pt]
             \begin{itemize}\setlength{\itemsep}{3pt}
                 \item \texttt{helmet} chiếm \textbf{69,8\%} train; box TB $0{,}065{\times}0{,}103$ ($\approx 21{\times}33\text{ px}$ ở 320).
-                \item \textbf{1.246 / 2.603 box test (47,87\%)} có diện tích $<0{,}25\%$ ảnh ($<16\text{ px}$ ở 320).
+                \item \textbf{47,87\%} box test (1.246/2.603) có diện tích $<0{,}25\%$ ảnh ($<16\text{ px}$ ở 320).
                 \item \textbf{2 giao thức test:} HOG (\textbf{688 ảnh / 897 đầu}, $\le 3$ đầu/ảnh); YOLO (\textbf{834 ảnh / 2.603 box}).
-                \item \textbf{Kiểm toán dữ liệu:} 122 nhóm tên nguồn xuất hiện ở nhiều split.
+                \item \textbf{Lưu ý nguồn:} 122 nhóm tên tệp xuất hiện ở nhiều split.
             \end{itemize}
         \end{column}\hfill
         \begin{column}{0.53\linewidth}
             \centering
             \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.66\textheight,keepaspectratio]{dataset_distribution.pdf}\\[3pt]
-            {\tiny\color{muted} Hình 1: Phân bố lớp và phân bố diện tích box chuẩn hóa (cảnh báo ngưỡng $<0{,}25\%$ diện tích ảnh).}
+            {\tiny\color{muted} Hình 1: Phân bố lớp và diện tích box chuẩn hóa (ngưỡng $<0{,}25\%$ diện tích ảnh).}
         \end{column}
     \end{columns}
 \end{frame}
@@ -306,12 +306,12 @@
             \end{tabular}
             \vspace{4pt}
             {\color{hustred}\hrule height 0.7pt}\vspace{3pt}
-            \textbf{\color{hustred}Giới hạn của HOG--SVM:} Ngay cả với khung đầu chuẩn (oracle), SVM chỉ đạt \textbf{65,77\%} accuracy. Mũ và tóc ở đầu nhỏ khó tách bằng HOG $\Rightarrow$ \textbf{cần học đặc trưng kiểu YOLO}.
+            \textbf{\color{hustred}Giới hạn HOG--SVM:} Kể cả dùng khung đầu chuẩn (oracle), SVM chỉ đạt \textbf{65,77\%} accuracy. Mũ và tóc ở đầu nhỏ khó tách bằng HOG $\Rightarrow$ \textbf{cần chuyển sang YOLO}.
         \end{column}\hfill
         \begin{column}{0.53\linewidth}
             \centering
             \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.57\textheight,keepaspectratio]{hybrid_predictions.pdf}\\[4pt]
-            {\scriptsize\color{teal}\textbf{Kết quả Hybrid:} Head recall \textbf{51,84\%}, mAP50 \textbf{9,39\%}; nhưng \texttt{no-helmet} AP50 chỉ \textbf{0,69\%} do lệch crop và giới hạn HOG.}
+            {\scriptsize\color{teal}\textbf{Kết quả:} Head recall \textbf{51,84\%}, mAP50 \textbf{9,39\%}; lớp \texttt{no-helmet} chỉ đạt \textbf{0,69\%} do lệch crop và giới hạn HOG.}
         \end{column}
     \end{columns}
 \end{frame}
@@ -322,7 +322,7 @@
 \section{Tự cài đặt TinyYOLO bằng C++20}
 
 \begin{frame}{Bước sang YOLO: Kiến trúc TinyYOLO C++20 From Scratch}
-    \framesubtitle{Tự cài đặt toàn bộ động cơ Deep Learning \& Object Detection ($3.777$ dòng C++20 thuần trong \texttt{src/yolo\_cpp/})}
+    \framesubtitle{Tự cài đặt toàn bộ động cơ Deep Learning \& Object Detection (3.777 dòng C++20 thuần trong \texttt{src/yolo\_cpp/})}
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.59\linewidth}
@@ -332,7 +332,7 @@
                 \toprule
                 \thcell{Module / Tệp} & \thcell{Dòng} & \thcell{Chức năng tự cài đặt} \\
                 \midrule
-                \code{include/tensor.hpp} & 87 & Tensor 4D \texttt{NCHW} (\texttt{data}, \texttt{grad}), Kaiming/Xavier \\
+                \code{include/tensor.hpp} & 87 & Tensor 4D \texttt{NCHW} (giá trị \& đạo hàm), Kaiming/Xavier \\
                 \code{include/thread_pool.hpp} & 188 & Bộ lập lịch đa luồng \texttt{ThreadPool} C++20 \\
                 \code{include/layers.hpp} & 732 & \texttt{sgemm}, \texttt{Conv2d}, \texttt{BatchNorm2d}, \texttt{LeakyReLU}, \texttt{MaxPool2d}, \texttt{Upsample2x} \\
                 \code{include/model.hpp} & 423 & \texttt{ConvBNAct}, \texttt{ResBlock}, FPN, lưu/nạp \texttt{.bin} \\
@@ -346,17 +346,17 @@
         \end{column}\hfill
         \begin{column}{0.38\linewidth}
             {\color{navy}\hrule height 1pt}\vspace{4pt}
-            {\footnotesize\bfseries\color{navy} TRIẾT LÝ THIẾT KẾ}\\[3pt]
+            {\footnotesize\bfseries\color{navy} NGUYÊN TẮC CÀI ĐẶT}\\[3pt]
             \scriptsize
             \begin{itemize}\setlength{\itemsep}{4pt}
-                \item \textbf{Zero DL/CV Frameworks:} Không dùng PyTorch, LibTorch, ONNX hay OpenCV.
-                \item \textbf{I/O tối thiểu:} Chỉ dùng \texttt{stb\_image} / \texttt{stb\_image\_write} cho PNG/JPEG.
+                \item \textbf{Không dùng framework DL/CV:} Bỏ qua PyTorch, LibTorch, ONNX và OpenCV.
+                \item \textbf{I/O tối thiểu:} Chỉ dùng \texttt{stb\_image} / \texttt{stb\_image\_write} đọc ghi PNG/JPEG.
                 \item \textbf{Đa nền tảng qua \texttt{CMake}:}
                 \begin{itemize}\setlength{\itemsep}{2pt}
                     \item \textbf{macOS:} Apple \texttt{Accelerate} (\texttt{cblas\_sgemm}).
-                    \item \textbf{Linux/Win:} \textbf{Pure C++ \texttt{sgemm}} fallback.
+                    \item \textbf{Linux/Win:} C++ thuần (\texttt{sgemm}).
                 \end{itemize}
-                \item \textbf{Checkpoint \texttt{.bin} tự chủ:} Lưu kèm cấu hình mạng và \texttt{running\_mean/var} của \texttt{BatchNorm2d}.
+                \item \textbf{Checkpoint \texttt{.bin}:} Lưu cấu hình mạng và thống kê chuẩn hóa cho suy luận độc lập.
             \end{itemize}
         \end{column}
     \end{columns}
@@ -370,12 +370,12 @@
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.46\linewidth}
-            \scriptsize
             {\color{navy}\hrule height 1pt}\vspace{4pt}
-            \textbf{\color{navy}1. Cấu trúc \texttt{Tensor} 4D (\texttt{tensor.hpp})}\\[3pt]
+            {\footnotesize\bfseries\color{navy}1. Cấu trúc \texttt{Tensor} 4D (\texttt{tensor.hpp})}\\[3pt]
+            \scriptsize
             \begin{itemize}\setlength{\itemsep}{4pt}
-                \item Cấp phát 2 \code{std::vector<float>} phẳng \texttt{data} và \texttt{grad} thay mảng lồng nhau, tránh cache miss.
-                \item Ánh xạ tọa độ $(n,c,h,w)$ theo Horner (ép \code{size_t} chống tràn):
+                \item \textbf{Bộ nhớ phẳng liên tiếp:} Lưu giá trị và đạo hàm trên mảng 1 chiều \texttt{NCHW} thay mảng lồng nhau, tối ưu cache.
+                \item \textbf{Ánh xạ chỉ số nhanh} theo quy tắc Horner cho tọa độ 4D $(n,c,h,w)$:
                 \[
                     \operatorname{idx}(n,c,h,w) = \big((nC + c)H + h\big)W + w.
                 \]
@@ -388,11 +388,11 @@
         \end{column}\hfill
         \begin{column}{0.50\linewidth}
             {\color{hustred}\hrule height 1pt}\vspace{4pt}
-            \textbf{\color{hustred}2. \texttt{Conv2d} qua \texttt{im2col}/\texttt{col2im} + \texttt{sgemm} (\texttt{layers.hpp})}\\[3pt]
+            {\footnotesize\bfseries\color{hustred}2. \texttt{Conv2d} qua \texttt{im2col}/\texttt{col2im} + \texttt{sgemm} (\texttt{layers.hpp})}\\[3pt]
             \scriptsize
             Đặt $K = C_{\text{in}}k^2$, $M = C_{\text{out}}$, $Q = H_{\text{out}}W_{\text{out}}$:
             \begin{itemize}\setlength{\itemsep}{3pt}
-                \item \textbf{Forward:} Trải cửa sổ thành $X_{\text{col}} \in \mathbb{R}^{K\times Q}$ (lưu \code{cached_col_}):
+                \item \textbf{Forward:} Trải các cửa sổ tích chập thành ma trận cột $X_{\text{col}} \in \mathbb{R}^{K\times Q}$ rồi quy về phép nhân ma trận:
                 \[
                     Y = W X_{\text{col}} + b \in \mathbb{R}^{M\times Q}.
                 \]
@@ -401,8 +401,102 @@
                     dW &\mathrel{+}= dY X_{\text{col}}^T, & db_c &\mathrel{+}= \sum_q dY_{cq}, \\
                     dX_{\text{col}} &= W^T dY & \xrightarrow{\text{col2im (+=)}}\;& dX.
                 \end{align*}
-                \item \textbf{Tối ưu:} Bỏ sao chép \code{cached_input_} thừa; Pure C++ duyệt $i{\to}k{\to}j$ kích hoạt SIMD (\texttt{-O3}).
+                \item \textbf{Tối ưu hiệu năng:} Tái sử dụng ma trận $X_{\text{col}}$ giữa forward/backward để giảm cấp phát RAM; tận dụng BLAS (\texttt{Accelerate}) hoặc tối ưu vòng lặp cho cache \& SIMD (\texttt{-O3}).
             \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% ==========================================
+% SLIDE 08B: MINH HỌA TRỰC QUAN CONV2D (IM2COL / SGEMM / COL2IM)
+% ==========================================
+\begin{frame}{Minh họa trực quan \texttt{Conv2d}: \texttt{im2col}, \texttt{sgemm} \& \texttt{col2im}}
+    \framesubtitle{Ví dụ ảnh 3×3 trượt kernel 2×2 (stride=1) -- quy tích chập về nhân ma trận và lý do \texttt{col2im} cộng dồn (\texttt{+=})}
+    \vspace{2pt}
+    \begin{columns}[T]
+        \begin{column}{0.50\linewidth}
+            {\color{navy}\hrule height 1pt}\vspace{2pt}
+            {\footnotesize\bfseries\color{navy} 1. Forward: \texttt{im2col} + \texttt{sgemm}}\\[4pt]
+            {\centering
+            \begin{tikzpicture}[x=0.54cm,y=0.54cm,>=Stealth]
+                \begin{scope}[shift={(0,0.5)}]
+                    \fill[navy!10] (0,1) rectangle (2,3);
+                    \fill[hustred!18] (1,1) rectangle (2,2);
+                    \draw[step=1,gray!55,thin] (0,0) grid (3,3);
+                    \draw[navy,thick] (0,1) rectangle (2,3);
+                    \draw[hustred,thick] (1,1) rectangle (2,2);
+                    \node[font=\scriptsize] at (0.5,2.5) {$a$};
+                    \node[font=\scriptsize] at (1.5,2.5) {$b$};
+                    \node[font=\scriptsize] at (2.5,2.5) {$c$};
+                    \node[font=\scriptsize] at (0.5,1.5) {$d$};
+                    \node[font=\scriptsize\bfseries,text=hustred] at (1.5,1.5) {$e$};
+                    \node[font=\scriptsize] at (2.5,1.5) {$f$};
+                    \node[font=\scriptsize] at (0.5,0.5) {$g$};
+                    \node[font=\scriptsize] at (1.5,0.5) {$h$};
+                    \node[font=\scriptsize] at (2.5,0.5) {$i$};
+                    \node[font=\tiny,text=navy] at (1.5,-0.55) {Ảnh $X\ (3{\times}3)$};
+                \end{scope}
+
+                \draw[->,thick,navy] (3.35,2.0) -- node[above,font=\tiny\bfseries]{\texttt{im2col}} (4.75,2.0);
+
+                \begin{scope}[shift={(5.0,0)}]
+                    \fill[navy!8] (0,0) rectangle (1,4);
+                    \fill[hustred!18] (0,0) rectangle (1,1);
+                    \fill[hustred!18] (1,1) rectangle (2,2);
+                    \fill[hustred!18] (2,2) rectangle (3,3);
+                    \fill[hustred!18] (3,3) rectangle (4,4);
+                    \draw[step=1,gray!55,thin] (0,0) grid (4,4);
+                    \draw[navy,thick] (0,0) rectangle (1,4);
+                    \node[font=\tiny\bfseries,text=navy] at (0.5,4.35) {Ô1};
+                    \node[font=\tiny,text=muted] at (1.5,4.35) {Ô2};
+                    \node[font=\tiny,text=muted] at (2.5,4.35) {Ô3};
+                    \node[font=\tiny,text=muted] at (3.5,4.35) {Ô4};
+                    \node[font=\scriptsize] at (0.5,3.5) {$a$};
+                    \node[font=\scriptsize] at (1.5,3.5) {$b$};
+                    \node[font=\scriptsize] at (2.5,3.5) {$d$};
+                    \node[font=\scriptsize\bfseries,text=hustred] at (3.5,3.5) {$e$};
+                    \node[font=\scriptsize] at (0.5,2.5) {$b$};
+                    \node[font=\scriptsize] at (1.5,2.5) {$c$};
+                    \node[font=\scriptsize\bfseries,text=hustred] at (2.5,2.5) {$e$};
+                    \node[font=\scriptsize] at (3.5,2.5) {$f$};
+                    \node[font=\scriptsize] at (0.5,1.5) {$d$};
+                    \node[font=\scriptsize\bfseries,text=hustred] at (1.5,1.5) {$e$};
+                    \node[font=\scriptsize] at (2.5,1.5) {$g$};
+                    \node[font=\scriptsize] at (3.5,1.5) {$h$};
+                    \node[font=\scriptsize\bfseries,text=hustred] at (0.5,0.5) {$e$};
+                    \node[font=\scriptsize] at (1.5,0.5) {$f$};
+                    \node[font=\scriptsize] at (2.5,0.5) {$h$};
+                    \node[font=\scriptsize] at (3.5,0.5) {$i$};
+                    \node[font=\tiny,text=navy] at (2.0,-0.45) {$X_{\text{col}} \in \mathbb{R}^{4\times 4}$ (4 cửa sổ $\to$ 4 cột)};
+                \end{scope}
+            \end{tikzpicture}\par}
+            \vspace{4pt}
+            \scriptsize
+            \begin{itemize}\setlength{\itemsep}{3pt}
+                \item \textbf{Nhân ma trận duy nhất:} Xếp $M$ bộ lọc $2{\times}2$ thành $M$ hàng của $W \in \mathbb{R}^{M\times 4}$ $\Rightarrow$ $Y = W X_{\text{col}} + b \in \mathbb{R}^{M\times 4}$, rồi định hình lại về $(M, 2, 2)$.
+                \item \textbf{Lợi ích:} Thay 6--7 vòng \texttt{for} truy cập nhảy cóc bằng nhân ma trận dày đặc, tận dụng \texttt{Accelerate} (AMX/NEON) hoặc SIMD (\texttt{-O3}).
+            \end{itemize}
+        \end{column}\hfill
+        \begin{column}{0.46\linewidth}
+            {\color{hustred}\hrule height 1pt}\vspace{2pt}
+            {\footnotesize\bfseries\color{hustred} 2. Backward: \texttt{sgemm} + \texttt{col2im (+=)}}\\[3pt]
+            \scriptsize
+            \begin{enumerate}\setlength{\itemsep}{4pt}
+                \item \textbf{Đạo hàm trọng số \& bias} (tái dùng $X_{\text{col}}$):
+                {\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}%
+                \[
+                    dW \mathrel{+}= dY X_{\text{col}}^T, \qquad db_c \mathrel{+}= \sum_{q=1}^{4} dY_{cq}.
+                \]}
+                \item \textbf{Đạo hàm theo từng cột:} $dX_{\text{col}} = W^T dY \in \mathbb{R}^{4\times 4}$ (cùng cấu trúc 4 cột như $X_{\text{col}}$).
+                \item \textbf{\texttt{col2im} cộng dồn (\texttt{+=}) về ảnh $dX$:} Vì điểm \textbf{\color{hustred}$e$} xuất hiện ở \textbf{cả 4 cột} (4 cửa sổ chồng lấp), theo quy tắc dây chuyền:
+                {\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}%
+                \[
+                    \frac{\partial L}{\partial e} = \frac{\partial L}{\partial e_1} + \frac{\partial L}{\partial e_2} + \frac{\partial L}{\partial e_3} + \frac{\partial L}{\partial e_4}.
+                \]}
+            \end{enumerate}
+            \vspace{4pt}
+            {\color{teal}\hrule height 0.9pt}\vspace{3pt}
+            \textbf{\color{teal}Đánh đổi:} Tốn thêm RAM tạm cho $X_{\text{col}}$ ($\approx k^2{\times}$ đầu vào, ~9$\times$ với $3{\times}3$) để đổi lấy tốc độ tính nhanh trên CPU.
         \end{column}
     \end{columns}
 \end{frame}
@@ -411,35 +505,56 @@
 % SLIDE 09: LAN TRUYỀN NGƯỢC THỦ CÔNG & ADAMW
 % ==========================================
 \begin{frame}{Lan truyền ngược giải tích thủ công \& Bộ tối ưu \texttt{AdamW}}
-    \framesubtitle{Không có Autograd: Mọi tầng đều tự cài đặt \texttt{forward}/\texttt{backward} đối xứng}
+    \framesubtitle{Không có Autograd: Bắt đầu từ Hàm mất mát $L$ $\to$ tách thành phần Backward $\to$ cập nhật \texttt{AdamW}}
     \vspace{0pt}
+    {\centering
+    \begin{tikzpicture}[node distance=4mm,>=Stealth,
+        st/.style={draw=navy!45,rounded corners=2pt,fill=navy!4,font=\tiny,minimum height=5.2mm,inner xsep=4.5pt,inner ysep=1.5pt,align=center},
+        ls/.style={st,draw=hustred,fill=hustred!8,text=hustred,font=\tiny\bfseries}]
+        \node[st] (x) {Đầu vào $x$};
+        \node[st,right=of x] (fw) {\texttt{Forward} (Conv/BN/Act/Pool)};
+        \node[ls,right=of fw] (loss) {Hàm mất mát $L$};
+        \node[st,right=of loss] (bw) {\texttt{Backward} ($g_i = \partial L/\partial y_i$)};
+        \node[st,right=of bw,draw=teal!65,fill=teal!6] (up) {\texttt{Clip + AdamW} $\to \theta$};
+        \draw[->] (x)--(fw); \draw[->] (fw)--(loss); \draw[->] (loss)--(bw); \draw[->] (bw)--(up);
+    \end{tikzpicture}\par}
+    \vspace{3pt}
+
     \begin{columns}[T]
-        \begin{column}{0.51\linewidth}
-            \scriptsize
+        \begin{column}{0.52\linewidth}
             {\color{navy}\hrule height 1pt}\vspace{2pt}
-            \textbf{\color{navy}1. \texttt{BatchNorm2d}, \texttt{LeakyReLU}, \texttt{MaxPool2d} \& \texttt{Upsample2x}}\\[2pt]
-            \begin{itemize}\setlength{\itemsep}{1.5pt}
-                \item \textbf{BatchNorm2d} ($m = NHW$, $\epsilon = 10^{-5}$, mom. $0{,}1$): lưu $\hat x_i$, $\text{inv\_std}_c$:
-                \[
-                    \frac{\partial L}{\partial x_i} = \frac{\gamma_c}{m\sqrt{\sigma_c^2+\epsilon}}\Big(mg_i - \sum_j g_j - \hat x_i\sum_j g_j\hat x_j\Big).
-                \]
-                Lưu \code{running_mean/var} vào \texttt{.bin} cho suy luận \texttt{batch=1}.
-                \item \textbf{LeakyReLU($0{,}1$):} giữ đạo hàm $0{,}1$ ở miền âm; song song khi $\ge 8.192$.
-                \item \textbf{MaxPool2d / Upsample2x:} lưu \code{argmax} cộng dồn (\texttt{+=}); upsample backward cộng $4$ ô con $2\times2$.
-            \end{itemize}
+            {\footnotesize\bfseries\color{navy} 1. Tách thành phần Backward từng tầng}\\[2pt]
+            \scriptsize
+            \textbf{BatchNorm2d} ($m = NHW,\ \epsilon = 10^{-5}$; xuôi: $\hat x_i = \frac{x_i-\mu_c}{\sqrt{\sigma_c^2+\epsilon}}$):
+            {\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}%
+            \[
+                \frac{\partial L}{\partial x_i} = \frac{\gamma_c}{m\sqrt{\sigma_c^2+\epsilon}}\Big(\underbrace{mg_i}_{\color{navy}\text{trực tiếp}} - \underbrace{\sum_j g_j}_{\color{hustred}\text{qua }\mu_c} - \underbrace{\hat x_i\sum_j g_j\hat x_j}_{\color{teal}\text{qua }\sigma_c^2}\Big).
+            \]}
+            Cập nhật thống kê trượt vào \texttt{.bin} để suy luận ổn định với \texttt{batch=1}.\\[4pt]
+            {\fontsize{6.5pt}{7.6pt}\selectfont\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}%
+            \begin{tabular}{@{}ll@{}}
+                \toprule
+                \thcell{Tầng} & \thcell{Đạo hàm ngược $\partial L/\partial x_i$ từ $g_i = \partial L/\partial y_i$} \\
+                \midrule
+                \texttt{LeakyReLU($\alpha{=}0{,}1$)} & $\frac{\partial L}{\partial x_i} = \begin{cases} g_i & (x_i > 0)\\ 0{,}1\,g_i & (x_i \le 0)\end{cases}$ \ (giữ grad miền âm) \\
+                \texttt{MaxPool2d}      & Gán $g_i$ vào ô cực đại trong cửa sổ $2{\times}2$ (ô khác $= 0$) \\
+                \texttt{Upsample2x}     & Cộng $4$ gradient từ khối $2{\times}2$ con về $1$ ô gốc \\
+                \bottomrule
+            \end{tabular}}
         \end{column}\hfill
         \begin{column}{0.45\linewidth}
             {\color{teal}\hrule height 1pt}\vspace{2pt}
-            \textbf{\color{teal}2. \texttt{AdamW}, Gradient Clipping \& Cosine LR}\\[2pt]
-            \begin{itemize}\setlength{\itemsep}{1.5pt}
-                \item \textbf{Global $L_2$ Clipping:} tính $\|g\|_2$; nếu $> 5{,}0$, nhân cùng $5{,}0 / (\|g\|_2 + 10^{-6})$.
+            {\footnotesize\bfseries\color{teal} 2. Quy trình cập nhật trọng số (\texttt{AdamW})}\\[2pt]
+            \scriptsize
+            \begin{enumerate}\setlength{\itemsep}{4pt}
+                \item \textbf{Global $L_2$ Clipping:} giới hạn $\|g\|_2 \le 5{,}0$ (giữ nguyên hướng, hãm bước nhảy tránh bùng nổ đạo hàm).
                 \item \textbf{AdamW} ($\beta_1=0{,}9,\ \beta_2=0{,}999,\ \epsilon=10^{-8}$):
                 \[
-                    \theta_{t+1} = \theta_t - \eta_t\left(\frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} + \lambda \theta_t\right).
+                    \theta_{t+1} = \theta_t - \eta_t\Bigg(\underbrace{\frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon}}_{\color{navy}\text{quán tính / thích nghi}} + \underbrace{\lambda\,\theta_t}_{\color{teal}\text{weight decay}}\Bigg).
                 \]
-                Tách riêng weight decay, chỉ áp dụng cho nhân \texttt{Conv2d} 4D (bỏ qua bias và $\gamma,\beta$ 1D).
-                \item \textbf{Warmup + Cosine LR:} tăng tuyến tính từ $0{,}1\eta_{\max}$ trong $3$ ep (v2), giảm cosine $\eta_{\max}=10^{-3} \to 10^{-5}$.
-            \end{itemize}
+                Chỉ áp dụng $\lambda\theta_t$ cho trọng số Conv 4D (bỏ qua bias \& tham số BN 1D).
+                \item \textbf{Warmup + Cosine LR:} tăng tuyến tính $3$ ep đầu ($0{,}1\eta_{\max}\to 10^{-3}$), hạ cosine mượt về $10^{-5}$.
+            \end{enumerate}
         \end{column}
     \end{columns}
 \end{frame}
@@ -448,23 +563,25 @@
 % SLIDE 10: THREADPOOL & KIỂM CHỨNG GRAD_CHECK
 % ==========================================
 \begin{frame}{Tối ưu đa luồng \texttt{ThreadPool} \& Kiểm chứng \texttt{grad\_check}}
-    \framesubtitle{Song song hóa chuẩn C++20 đạt tăng tốc 4,35$\times$ (12t vs 1t) và xác thực đạo hàm giải tích 11/11 PASS}
+    \framesubtitle{Song song hóa C++20 đạt tăng tốc 4,35× (12t vs 1t) và xác thực đạo hàm giải tích 11/11 PASS}
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.47\linewidth}
+            {\color{navy}\hrule height 1pt}\vspace{2pt}
+            {\footnotesize\bfseries\color{navy} 1. Tối ưu đa luồng CPU (\texttt{ThreadPool})}\\[2pt]
             \scriptsize
-            \textbf{\color{navy}Kiến trúc \texttt{ThreadPool} (\texttt{thread\_pool.hpp})}:
-            \begin{itemize}\setlength{\itemsep}{1pt}
-                \item Luồng chính cùng $T-1$ workers đồng bộ theo \code{generation_}; \code{in_worker_flag} tránh deadlock.
-                \item \code{parallel_for_chunks} dùng buffer cục bộ \code{chunk_dw/db} trước khi cộng gộp.
+            \begin{itemize}\setlength{\itemsep}{1.5pt}
+                \item \textbf{Tái sử dụng luồng:} Luồng chính và các luồng phụ chia việc theo khối, tránh tạo/hủy luồng mỗi batch và tránh deadlock.
+                \item \textbf{Cộng dồn riêng mỗi luồng:} Tính gradient trên vùng đệm cục bộ rồi gộp cuối, không cần khóa đồng bộ trong vòng lặp.
             \end{itemize}\vspace{2pt}
             \centering
-            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.43\textheight,keepaspectratio]{threads.pdf}\\[2pt]
+            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.39\textheight,keepaspectratio]{threads.pdf}\\[2pt]
             {\tiny\color{muted} Hình 2: Từ \textbf{587,8 ms} $\to$ \textbf{531,5 ms} (1t) $\to$ \textbf{122,26 ms/batch} (12t, M5 Pro).}
         \end{column}\hfill
         \begin{column}{0.50\linewidth}
+            {\color{hustred}\hrule height 1pt}\vspace{2pt}
+            {\footnotesize\bfseries\color{hustred} 2. Kiểm chứng đạo hàm (\texttt{grad\_check})}\\[2pt]
             \scriptsize
-            \textbf{\color{hustred}Kiểm chứng sai phân trung tâm (\texttt{grad\_check})}:\\[2pt]
             \setlength{\tabcolsep}{2.5pt}
             \begin{tabular}{@{}lrc@{}}
                 \toprule
@@ -481,9 +598,9 @@
             \end{tabular}
             \vspace{4pt}
             \begin{itemize}\setlength{\itemsep}{2pt}
-                \item \textbf{v1:} 7/7 PASS giống nhau trên cả Accelerate và Pure C++.
-                \item \textbf{Linux C++:} 10/11 ở $\delta=0{,}005$; Block pass ($\le 0{,}0022$) ở $\delta=0{,}001$.
-                \item \textbf{Overfit 16 ảnh:} v1 đạt \textbf{85,68\%}, v2 đạt \textbf{99,91\%} (R=100\%)!
+                \item \textbf{v1:} 7/7 PASS giống nhau trên cả \texttt{Accelerate} và C++ thuần.
+                \item \textbf{Đa nền tảng:} Kiểm chứng khớp trên macOS (\texttt{Accelerate}) và Linux (C++ thuần).
+                \item \textbf{Overfit 16 ảnh:} v1 đạt \textbf{85,68\%}, v2 đạt \textbf{99,91\%} (R=100\%).
             \end{itemize}
         \end{column}
     \end{columns}
@@ -493,37 +610,65 @@
 % SLIDE 11: TINYYOLO V1 - KIẾN TRÚC (N, 12, 10, 10) & LOSS
 % ==========================================
 \begin{frame}{TinyYOLO v1: Kiến trúc đơn tầng $(N,12,10,10)$ \& Hàm mất mát}
-    \framesubtitle{Mạng thuần tích chập tối giản: $986.524$ tham số, $1,1508$ GFLOPs, checkpoint $3,77$ MiB}
-    \vspace{2pt}
+    \framesubtitle{Mạng thuần tích chập tối giản: 986.524 tham số, 1,1508 GFLOPs, checkpoint 3,77 MiB}
+    \vspace{1pt}
     \begin{columns}[T]
-        \begin{column}{0.50\linewidth}
-            \scriptsize
-            \textbf{\color{navy}1. Kiến trúc tuần tự (đầu vào $320\times320 \to$ lưới $10\times10$)}\\[3pt]
-            \begin{itemize}\setlength{\itemsep}{3pt}
-                \item 5 khối \texttt{Conv($3\times3$, P=1) $\to$ BN $\to$ LReLU(0,1) $\to$ MaxPool(2)}: giảm kích thước $32\times$ ($320 \to 160 \to 80 \to 40 \to 20 \to 10$), tăng kênh $3 \to 16 \to 32 \to 64 \to 128 \to 256$.
-                \item 1 tầng Neck \texttt{Conv($256\to256$)} + Head tuyến tính \texttt{Conv $1\times1$ ($256\to12$)}.
-                \item \textbf{Giải thích tensor đầu ra $(N, 12, 10, 10)$:}
-                \begin{itemize}\setlength{\itemsep}{2pt}
-                    \item Lưới $10\times10 = 100$ ô (mỗi ô phủ $32\times32\text{ px}$).
-                    \item $12 = B{\times}5 + C$: \textbf{kênh 0..4} cho Box 0 $(t_x,t_y,w,h,\text{obj})$, \textbf{kênh 5..9} cho Box 1, \textbf{kênh 10..11} cho 2 lớp dùng chung (\texttt{helmet}, \texttt{no-helmet}).
-                \end{itemize}
-            \end{itemize}
+        \begin{column}{0.40\linewidth}
+            {\centering
+            {\footnotesize\bfseries\color{navy}Luồng kiến trúc (Input $\to$ Output)}\\[2pt]
+            {\tiny\color{muted}Mỗi khối \textbf{B1--B5}: \texttt{Conv3$\times$3 $\to$ BN $\to$ LReLU $\to$ MaxPool(/2)}}\\[4pt]
+            \begin{tikzpicture}[node distance=1.6mm,>=Stealth,
+                blk/.style={draw=navy!60,rounded corners=2pt,fill=navy!5,font=\tiny,text width=4.65cm,minimum height=4.1mm,inner xsep=5pt,inner ysep=1.2pt},
+                inp/.style={blk,draw=muted!80,fill=rulegray!25},
+                nck/.style={blk,draw=navy!80,fill=navy!10},
+                hed/.style={blk,draw=hustred,fill=hustred!10,text=hustred,font=\tiny\bfseries},
+                dec/.style={blk,draw=teal!80,fill=teal!10,text=teal!90!black}]
+                \node[inp] (x)  {\textbf{Input RGB}\hfill $3{\times}320{\times}320$};
+                \node[blk,below=of x]  (b1) {\textbf{Block 1}\hfill $16{\times}160{\times}160$};
+                \node[blk,below=of b1] (b2) {\textbf{Block 2}\hfill $32{\times}80{\times}80$};
+                \node[blk,below=of b2] (b3) {\textbf{Block 3}\hfill $64{\times}40{\times}40$};
+                \node[blk,below=of b3] (b4) {\textbf{Block 4}\hfill $128{\times}20{\times}20$};
+                \node[blk,below=of b4] (b5) {\textbf{Block 5}\hfill $256{\times}10{\times}10$};
+                \node[nck,below=of b5] (nk) {\textbf{Neck: Conv3$\times$3+BN+Act}\hfill $256{\times}10{\times}10$};
+                \node[hed,below=of nk] (hd) {Head: Conv1$\times$1\hfill $12{\times}10{\times}10$};
+                \node[dec,below=of hd] (dc) {\textbf{Decode + NMS}\hfill Box + Nhãn};
+                \draw[->] (x)--(b1); \draw[->] (b1)--(b2); \draw[->] (b2)--(b3);
+                \draw[->] (b3)--(b4); \draw[->] (b4)--(b5); \draw[->] (b5)--(nk);
+                \draw[->] (nk)--(hd); \draw[->] (hd)--(dc);
+            \end{tikzpicture}\par}
         \end{column}\hfill
-        \begin{column}{0.47\linewidth}
+        \begin{column}{0.56\linewidth}
+            {\color{navy}\hrule height 1pt}\vspace{2pt}
+            {\footnotesize\bfseries\color{navy} 1. Tensor đầu ra $(N, 12, 10, 10)$}\\[2pt]
             \scriptsize
-            \textbf{\color{hustred}2. Hàm mất mát \texttt{YoloLoss v1} \& Suy luận}\\[3pt]
+            Lưới $10{\times}10$ ô ($32{\times}32\text{ px/ô}$), mỗi ô gồm $12 = 2{\times}5 + 2$ kênh (tối đa 1 nhãn/ô):\\[3pt]
+            {\centering
+            \begin{tikzpicture}[node distance=1.5mm,
+                ch/.style={draw,rounded corners=2pt,font=\tiny,minimum height=6.4mm,inner xsep=4pt,inner ysep=1.5pt,align=center}]
+                \node[ch,draw=navy!70,fill=navy!6] (b0) {\textbf{[0..4] Box 0}\\$(t_x,t_y,w,h,\text{obj})$};
+                \node[ch,right=of b0,draw=teal!75,fill=teal!6] (b1) {\textbf{[5..9] Box 1}\\$(t_x,t_y,w,h,\text{obj})$};
+                \node[ch,right=of b1,draw=hustred!75,fill=hustred!8] (cl) {\textbf{[10..11]}\\2 lớp chung};
+            \end{tikzpicture}\par}
+
+            \vspace{4pt}
+            {\color{hustred}\hrule height 1pt}\vspace{2pt}
+            {\footnotesize\bfseries\color{hustred} 2. Hàm mất mát tổng quát (\texttt{YoloLoss v1})}\\[1pt]
+            {\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{3pt}%
+            \[
+                L_{\text{total}} = \underbrace{L_{\mathrm{coord}}}_{\color{hustred}\text{tọa độ } b^*} \;+\; \underbrace{L_{\mathrm{obj}} + 0{,}5\,L_{\mathrm{noobj}} + L_{\mathrm{cls}}}_{\color{teal}\text{đều dùng BCE ổn định số}}.
+            \]}
             \begin{itemize}\setlength{\itemsep}{3pt}
-                \item Chỉ box $b^*$ có IoU lớn nhất với GT học tọa độ (\emph{responsible box}, $\epsilon=10^{-6}$):
+                \item \textbf{\color{hustred}Tọa độ ($L_{\mathrm{coord}}$):} chỉ box $b^*$ có IoU lớn nhất với GT học ($\epsilon=10^{-6}$):
+                {\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}%
                 \begin{align*}
-                L_{\mathrm{coord}} = 5\!\sum_{i\in\mathcal P}\big[&(x_i-\hat x_i)^2+(y_i-\hat y_i)^2 \\
-                &+(\sqrt{w_i+\epsilon}-\sqrt{\hat w_i+\epsilon})^2 \\
-                &+(\sqrt{h_i+\epsilon}-\sqrt{\hat h_i+\epsilon})^2\big].
-                \end{align*}
-                \item \textbf{BCE ổn định số} ($\lambda_{\text{noobj}}=0{,}5$):
+                    L_{\mathrm{coord}} = 5\!\sum_{i\in\mathcal P}\big[&(x_i-\hat x_i)^2+(y_i-\hat y_i)^2 \\
+                    &+(\sqrt{w_i+\epsilon}-\sqrt{\hat w_i+\epsilon})^2 + (\sqrt{h_i+\epsilon}-\sqrt{\hat h_i+\epsilon})^2\big].
+                \end{align*}}
+                \item \textbf{\color{teal}BCE ổn định số} (cho $L_{\mathrm{obj}}$, $L_{\mathrm{noobj}}$ với $\lambda_{\text{noobj}}=0{,}5$, và $L_{\mathrm{cls}}$):
+                {\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{1pt}%
                 \[
-                    \operatorname{BCE}(z,t)=\max(z,0)-zt+\ln(1+e^{-|z|}),\ \partial_z = \sigma(z)-t.
-                \]
-                \item Suy luận: $\text{score} = \sigma(z_{\text{obj}})\max_k\sigma(z_{c_k})$, NMS IoU $0{,}45$.
+                    \operatorname{BCE}(z,t)=\max(z,0)-zt+\ln(1+e^{-|z|}),\quad \frac{\partial\,\mathrm{BCE}}{\partial z} = \sigma(z)-t.
+                \]}
             \end{itemize}
         \end{column}
     \end{columns}
@@ -533,42 +678,52 @@
 % SLIDE 12: TINYYOLO V1 - KẾT QUẢ & CHẨN ĐOÁN
 % ==========================================
 \begin{frame}{TinyYOLO v1: Kết quả thực nghiệm \& Chẩn đoán nút thắt}
-    \framesubtitle{Huấn luyện 50 epochs CPU (12 luồng) trong $45,06$ phút -- đạt $31,25\%$ mAP@0.5 trên 834 ảnh test}
-    \vspace{2pt}
+    \framesubtitle{Huấn luyện 50 epochs CPU (12 luồng) trong 45,06 phút -- đạt 31,25\% mAP@0.5 trên 834 ảnh test}
+    \vspace{1pt}
     \begin{columns}[T]
-        \begin{column}{0.53\linewidth}
+        \begin{column}{0.52\linewidth}
             \centering
-            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.56\textheight,keepaspectratio]{tiny_v1_predictions.pdf}\\[4pt]
-            \scriptsize
-            \setlength{\tabcolsep}{2.5pt}
-            \begin{tabular}{@{}rrrr@{}}
+            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.35\textheight,keepaspectratio]{tiny_v1_predictions.pdf}\\[3pt]
+            {\scriptsize\color{hustblack}\textbf{Test (834 ảnh):} \textbf{\color{navy}mAP@0.5 = 31,25\%} \textbar\ H: 35,5\% \textbar\ NH: 27,0\% \textbar\ 3,34 ms}
+
+            \vspace{4pt}
+            \raggedright
+            \textbf{\color{navy}\scriptsize Trích log huấn luyện (\texttt{train.log} -- 50 epochs):}\\[2pt]
+            {\fontsize{6.6pt}{7.8pt}\selectfont\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.04}%
+            \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}} rrrrr @{}}
                 \toprule
-                \thcell{Val (Ep 49)} & \thcell{H AP50} & \thcell{NH AP50} & \thcell{Test mAP@0.5} \\
+                \thcell{Ep} & \thcell{Train (cls)} & \thcell{Val loss} & \thcell{mAP50} & \thcell{P / R (\%)} \\
                 \midrule
-                30,81\% & 35,5\% & 27,0\% & \textbf{31,25\%} ($3{,}34\text{ ms}$) \\
+                1  & 14,02 (2,69)  & 9,74  & 3,16\%  & 5,1 / 15,7 \\
+                8  & 4,87 (0,54)   & \textbf{\color{teal}6,66} (đáy) & 11,06\% & 13,7 / 32,1 \\
+                20 & 2,84 (0,06)   & 7,87  & 18,78\% & 27,8 / 39,1 \\
+                49 & 1,02 (0,002)  & \textbf{\color{hustred}10,17} & \textbf{30,81\%} & 37,0 / 41,6 \\
+                50 & 1,05 (0,002)  & \textbf{\color{hustred}10,20} & 29,95\% & 36,0 / 40,8 \\
                 \bottomrule
-            \end{tabular}
+            \end{tabular*}}
         \end{column}\hfill
         \begin{column}{0.44\linewidth}
+            {\color{hustred}\hrule height 1.1pt}\vspace{4pt}
+            {\footnotesize\bfseries\color{hustred} 3 ĐIỂM YẾU RÚT RA TỪ LOG}\\[4pt]
             \scriptsize
-            \textbf{\color{hustred}3 nút thắt gốc rễ gây kẹt ở 31,25\%:}\\[4pt]
-            \begin{enumerate}\setlength{\itemsep}{4pt}
-                \item \textbf{Xung đột ô lưới ($10{\times}10$):} mỗi ô $32{\times}32\text{ px}$ giữ tối đa 1 nhãn $\Rightarrow$ mất \textbf{14,84\%} train (2.727/18.377) và \textbf{15,21\%} test (396/2.603).
-                \item \textbf{Overfitting sớm:} \texttt{train\_loss} giảm $14{,}02 \to 1{,}05$, nhưng \texttt{val\_loss} chạm đáy \textbf{6,6626} (Ep 8) rồi tăng lên \textbf{10,2009} (Ep 50).
-                \item \textbf{MSE không tối ưu IoU:} lệch vài pixel gây sụt IoU rất nặng ở đầu nhỏ.
+            \begin{enumerate}\setlength{\itemsep}{6pt}
+                \item \textbf{Overfitting sớm:} \texttt{train\_loss} tụt $14{,}02 \to 1{,}02$ (\texttt{cls} $\approx 0{,}002$, học thuộc nhãn train), nhưng \texttt{val\_loss} chạm đáy \textbf{\color{teal}6,66} (Ep 8) rồi tăng ngược lên \textbf{\color{hustred}10,20} (Ep 50) do thiếu augmentation.
+                \item \textbf{Trần Recall ($\approx 41{,}6\%$):} lưới $10{\times}10$ (mỗi ô $32{\times}32\text{ px}$) chỉ giữ tối đa 1 nhãn GT $\Rightarrow$ mất \textbf{14,84\%} box train và \textbf{15,21\%} box test vì xung đột ô.
+                \item \textbf{MSE kém với đầu nhỏ:} lệch vài pixel ở vùng đầu nhỏ làm IoU tụt rất mạnh $\Rightarrow$ Precision kẹt quanh \textbf{37\%}.
             \end{enumerate}
-            \vspace{4pt}
-            {\color{teal}\hrule height 0.7pt}\vspace{3pt}
-            \textbf{\color{teal}$\Rightarrow$ Giải pháp v2:} FPN 3 tầng + 9 K-means anchors + CIoU loss + Mosaic!
         \end{column}
     \end{columns}
+
+    \vspace{4pt}
+    {\color{teal}\hrule height 0.9pt}\vspace{3pt}
+    {\scriptsize\textbf{\color{teal}$\Rightarrow$ Giải pháp v2:} \textbf{ResNet-FPN 3 tầng + 9 K-means anchors} (giảm xung đột lưới), \textbf{CIoU loss} (thay MSE) và \textbf{Mosaic} (chống overfit).}
 \end{frame}
 
 % ==========================================
 % SLIDE 13: TINYYOLO V2 - RESNET-FPN & ANCHORS
 % ==========================================
 \begin{frame}{TinyYOLO v2: Kiến trúc ResNet-FPN 3 tầng \& 9 K-Means Anchors}
-    \framesubtitle{Giảm xung đột ô lưới trên test từ $15,21\%$ xuống chỉ còn $2,15\%$ (56/2.603 box) ở đầu vào $320\times320$}
+    \framesubtitle{Giảm xung đột ô lưới trên test từ 15,21\% xuống chỉ còn 2,15\% (56/2.603 box) ở đầu vào 320×320}
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.53\linewidth}
@@ -624,9 +779,9 @@
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.51\linewidth}
-            \scriptsize
             {\color{navy}\hrule height 1pt}\vspace{3pt}
-            \textbf{\color{navy}1. Giải mã \& Complete IoU (\texttt{CIoU}) Loss}\\[3pt]
+            {\footnotesize\bfseries\color{navy} 1. Giải mã \& Complete IoU (\texttt{CIoU}) Loss}\\[3pt]
+            \scriptsize
             \begin{itemize}\setlength{\itemsep}{2.5pt}
                 \item Ghép anchor theo tỷ số $\max(w/a_w, a_w/w) < 4$ và $\max(h/a_h, a_h/h) < 4$.
                 \item Giải mã: $c_x = \frac{j + 2\sigma(t_x) - 0{,}5}{S},\quad w = a_w[2\sigma(t_w)]^2$.
@@ -635,17 +790,17 @@
                     L_{\mathrm{CIoU}} &= 1 - \operatorname{IoU} + \frac{\rho^2(\mathbf b, \mathbf g)}{c^2} + \alpha v,\\
                     v &= \frac{4}{\pi^2}\Big(\arctan\frac{w_G}{h_G} - \arctan\frac{w_B}{h_B}\Big)^2.
                 \end{align*}
-                \item \textbf{IoU-aware objectness:} target positive $= \text{IoU}$ (detached), init bias $-4{,}5$, \texttt{kScaleBalance} $4{,}0/1{,}0/0{,}4$, pos weight $10$, label smoothing $0{,}05$.
+                \item \textbf{Ổn định Objectness:} Gán nhãn dương bằng chính giá trị IoU, khởi tạo bias $-4{,}5$, cân bằng trọng số 3 tầng ($4{,}0/1{,}0/0{,}4$) và label smoothing $0{,}05$.
             \end{itemize}
         \end{column}\hfill
         \begin{column}{0.45\linewidth}
             {\color{teal}\hrule height 1pt}\vspace{3pt}
-            \textbf{\color{teal}2. Augmentation \& Lịch huấn luyện 80 epochs}\\[3pt]
+            {\footnotesize\bfseries\color{teal} 2. Augmentation \& Lịch huấn luyện 80 epochs}\\[3pt]
             \scriptsize
             \begin{itemize}\setlength{\itemsep}{3pt}
-                \item \textbf{Mosaic 4 ảnh} ($p=0{,}5$, tắt ở 10 epoch cuối \code{close_mosaic=10}): tăng đa dạng mật độ đầu nhỏ/nền.
+                \item \textbf{Mosaic 4 ảnh} ($p=0{,}5$, tắt ở 10 epoch cuối): tăng đa dạng đầu nhỏ và nền.
                 \item \textbf{Affine:} Scale $[0{,}70;\ 1{,}30]$, Translate $\pm 0{,}15$, lật ngang ($p=0{,}5$).
-                \item \textbf{Màu RGB:} chuẩn hóa $[0,1]$, nhân \code{rgb_gain}, contrast $[0{,}85;\ 1{,}15]$, \code{clamp([0,1])}.
+                \item \textbf{Biến đổi màu RGB:} chỉnh độ sáng, kênh màu và tương phản ($[0{,}85;\ 1{,}15]$).
                 \item \textbf{Lịch học:} 80 ep, batch 16, warmup 3 ep ($\to 10^{-3}$), cosine $\to 10^{-5}$, $\lambda=10^{-3}$, 12 luồng CPU mất \textbf{105,25 phút}.
             \end{itemize}
         \end{column}
@@ -658,13 +813,13 @@
 \section{Kết quả thực nghiệm và Đánh giá}
 
 \begin{frame}{Hội tụ huấn luyện \& Khảo sát ngưỡng của TinyYOLO v2}
-    \framesubtitle{Chấm dứt overfit (\texttt{val\_loss} giảm đơn điệu $6{,}54 \to 3{,}74$); \textbf{77,19\%} mAP@0.5 trên test}
+    \framesubtitle{Không còn overfit (val\_loss giảm 6,54 $\to$ 3,74); 77,19\% mAP@0.5 trên test}
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.49\linewidth}
             \centering
             \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.56\textheight,keepaspectratio]{training.pdf}\\[3pt]
-            {\tiny\color{muted} Hình 3: Đường cong \texttt{val mAP@0.5}, loss và learning rate. v2 đạt best val \textbf{76,22\%} ở Epoch 78 (tắt Mosaic Ep 71 giúp \texttt{train\_loss} giảm về 3,4540).}
+            {\tiny\color{muted} Hình 3: Best val \textbf{76,22\%} tại Ep 78; tắt Mosaic ở Ep 71 giúp \texttt{train\_loss} giảm về 3,4540.}
         \end{column}\hfill
         \begin{column}{0.48\linewidth}
             \centering
@@ -677,9 +832,8 @@
                 \textbf{0,25} \emph{(trực quan)}   & 52,77\% & 80,78\% & 63,84\% \\
                 \textbf{0,55} \emph{(cân bằng)}    & \textbf{85,12\%} & 71,44\% & \textbf{77,68\%} \\
                 \bottomrule
-            \end{tabular}
-            \vspace{4pt}
-            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.40\textheight,keepaspectratio]{tiny_v2_predictions.pdf}\\[2pt]
+            \end{tabular}\\[6pt]
+            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.39\textheight,keepaspectratio]{tiny_v2_predictions.pdf}\\[2pt]
             {\tiny\color{muted} Hình 4: Dự đoán v2 ($\text{conf}=0{,}25$): AP50 \texttt{helmet} \textbf{80,0\%}, \texttt{no-helmet} \textbf{74,3\%}.}
         \end{column}
     \end{columns}
@@ -689,7 +843,7 @@
 % SLIDE 16: BASELINE YOLOV8S PRETRAINED
 % ==========================================
 \begin{frame}{Baseline Chuẩn: YOLOv8s Pretrained COCO}
-    \framesubtitle{Fine-tune 50 epochs ở $640\times640$ Letterbox trên GPU Apple MPS làm mốc đối chiếu}
+    \framesubtitle{Fine-tune 50 epochs ở 640×640 Letterbox trên GPU Apple MPS}
     \vspace{2pt}
     \begin{columns}[T]
         \begin{column}{0.44\linewidth}
@@ -697,7 +851,7 @@
             \textbf{\color{navy}Cấu hình \& Quy mô}\\[3pt]
             \begin{itemize}\setlength{\itemsep}{3pt}
                 \item Kiến trúc Ultralytics CSPDarknet + SPPF + PAN-FPN ($80/40/20$), anchor-free + DFL + Task-Aligned Assigner.
-                \item \textbf{11,126M} tham số ($3{,}77\times$ v2), \textbf{28,4 GFLOPs} ($14{,}2\times$ v2), \texttt{21,48 MiB}.
+                \item \textbf{11,126M} tham số ($3{,}77\times$ v2), \textbf{28,4 GFLOPs} ($14{,}2{\times}$~v2), \texttt{21,48 MiB}.
                 \item Train 50 epochs MPS mất \textbf{11.543,60 s ($\approx$ 3,21 giờ)}; best val mAP@0.5 đạt \textbf{93,62\%} (Ep 46).
             \end{itemize}
             \vspace{4pt}
@@ -716,7 +870,7 @@
         \begin{column}{0.53\linewidth}
             \centering
             \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.58\textheight,keepaspectratio]{yolov8s_predictions.pdf}\\[3pt]
-            {\scriptsize\color{muted} Hình 5: Dự đoán YOLOv8s. Nhờ pretrained COCO và đầu vào $640\times640$ sắc nét cho đầu nhỏ, YOLOv8s cân bằng tốt cả hai lớp (\texttt{no-helmet} \textbf{93,6\%}).}
+            {\scriptsize\color{muted} Hình 5: Dự đoán YOLOv8s -- cân bằng hai lớp (\texttt{no-helmet} \textbf{93,6\%}).}
         \end{column}
     \end{columns}
 \end{frame}
@@ -771,8 +925,8 @@
     {\scriptsize
     \textbf{Lưu ý đọc bảng:}
     \begin{itemize}\setlength{\itemsep}{2pt}
-        \item \textbf{Giao thức test:} Nhóm HOG dùng 688 ảnh ($\le 3$ đầu); nhóm YOLO dùng toàn bộ 834 ảnh sạch (\code{AP50} YOLO 1 chữ số thập phân theo log, HOG 2 chữ số từ JSON).
-        \item \textbf{Đo tốc độ CPU:} HOG dùng 4 luồng trên i5-8250U (median); TinyYOLO đo forward+decode+NMS trên M5 Pro (\code{b=16} và \code{b=1}); YOLOv8s \code{147,90 ms} infer ($\approx 151{,}10\text{ ms}$ tổng, \code{0,8 ms} trên MPS).
+        \item \textbf{Giao thức test:} Nhóm HOG dùng 688 ảnh ($\le 3$ đầu); nhóm YOLO dùng toàn bộ 834 ảnh sạch (AP50 YOLO 1 chữ số thập phân theo log, HOG 2 chữ số từ JSON).
+        \item \textbf{Đo tốc độ CPU:} HOG dùng 4 luồng trên i5-8250U (median); TinyYOLO đo forward+decode+NMS trên M5 Pro (b=16 và b=1); YOLOv8s tốn 147,90 ms infer ($\approx 151{,}10$ ms tổng, 0,8 ms trên MPS).
     \end{itemize}}
 \end{frame}
 
@@ -780,19 +934,19 @@
 % SLIDE 18: SO SÁNH TRỰC QUAN TINYYOLO V1 - V2 - YOLOV8S
 % ==========================================
 \begin{frame}{So sánh trực quan: TinyYOLO v1 $\to$ TinyYOLO v2 vs YOLOv8s}
-    \framesubtitle{Đánh đổi giữa độ chính xác, kích thước mô hình ($3,77\times$ nhỏ hơn) và tốc độ suy luận CPU ($\sim 36\times$ nhanh hơn)}
+    \framesubtitle{Đánh đổi giữa độ chính xác, kích thước mô hình (3,77× nhỏ hơn) và tốc độ CPU (≈ 36× nhanh hơn)}
     \vspace{2pt}
     \centering
     \framedimg[width=0.72\linewidth,height=0.56\textheight,keepaspectratio]{yolo_comparison.pdf}\\[4pt]
     \begin{columns}[T]
         \begin{column}{0.32\linewidth}
-            \scriptsize\textbf{\color{teal}v1 $\to$ v2 (+45,94\%):} Giảm xung đột ô lưới ($15{,}21\% \to 2{,}15\%$) và CIoU giúp v2 bắt tốt đầu nhỏ, chồng lấp.
+            \scriptsize\textbf{\color{teal}v1 $\to$ v2 (+45,94\%):} Giảm xung đột ô lưới ($15{,}21\% \to 2{,}15\%$) và CIoU giúp bắt tốt đầu nhỏ, chồng lấp.
         \end{column}\hfill
         \begin{column}{0.32\linewidth}
             \scriptsize\textbf{\color{navy}v2 vs YOLOv8s:} Đạt \textbf{82,1\%} độ chính xác v8s dù train từ đầu ở 320; nhẹ hơn $3{,}77\times$, GFLOPs thấp hơn $14{,}2\times$.
         \end{column}\hfill
         \begin{column}{0.32\linewidth}
-            \scriptsize\textbf{\color{hustred}Chênh lệch 16,83\%:} Nhờ pretraining COCO, đầu vào $640{\times}640$ Letterbox và PAN-FPN + DFL của YOLOv8s.
+            \scriptsize\textbf{\color{hustred}Chênh lệch 16,83\%:} Do pretraining COCO, đầu vào $640{\times}640$ Letterbox và kiến trúc PAN-FPN + DFL của YOLOv8s.
         \end{column}
     \end{columns}
 \end{frame}
@@ -802,8 +956,8 @@
 % ==========================================
 \section{Kết luận và Hướng phát triển}
 
-\begin{frame}{Kết luận, Hạn chế thực tế và Hướng phát triển}
-    \framesubtitle{Tổng hợp bài học kỹ thuật từ ML cổ điển đến tự cài đặt YOLO bằng C++20}
+\begin{frame}{Kết luận, Hạn chế và Hướng phát triển}
+    \framesubtitle{Tóm tắt kết quả, giới hạn thực nghiệm và hướng mở rộng}
     \vspace{6pt}
     \begin{columns}[T]
         \begin{column}{0.32\linewidth}
@@ -811,19 +965,19 @@
             \textbf{\color{teal}1. Kết quả đạt được}
             \vspace{4pt}
             \begin{itemize}\setlength{\itemsep}{5pt}
-                \item Đánh giá 3 cấu hình HOG--SVM: Head $F_1$ tăng $15{,}79\% \to 36{,}85\%$, nhưng kẹt ở \textbf{9,39\%} mAP@0.5.
-                \item Tự cài \textbf{TinyYOLO v1 \& v2} bằng C++20 (\code{grad_check} \textbf{11/11 PASS}, đa luồng tăng tốc $4{,}35\times$).
-                \item Nâng mAP@0.5 từ \textbf{31,25\% $\to$ 77,19\%}, tiến gần mốc \textbf{94,02\%} của YOLOv8s.
+                \item Thử nghiệm 3 cấu hình HOG--SVM: Head $F_1$ đạt \textbf{36,85\%}, nhưng mAP@0.5 dừng ở \textbf{9,39\%}.
+                \item Tự cài \textbf{TinyYOLO v1 \& v2} bằng C++20 (\code{grad_check} \textbf{11/11 PASS}, tăng tốc $4{,}35\times$).
+                \item Nâng mAP@0.5 từ \textbf{31,25\% $\to$ 77,19\%} (mốc YOLOv8s: \textbf{94,02\%}).
             \end{itemize}
         \end{column}\hfill
         \begin{column}{0.32\linewidth}
             \footnotesize
-            \textbf{\color{hustred}2. Hạn chế thực tế}
+            \textbf{\color{hustred}2. Hạn chế thực nghiệm}
             \vspace{4pt}
             \begin{itemize}\setlength{\itemsep}{5pt}
-                \item 122 nhóm tên nguồn xuất hiện ở nhiều split; thiếu tập test video/camera độc lập.
-                \item Chưa có ablation study tách riêng FPN, CIoU và Mosaic trên cùng số epoch.
-                \item Đầu vào $320\times320$ còn hạn chế với mũ cực nhỏ; cấu hình đo batch/CPU giữa các nhóm chưa đồng nhất.
+                \item 122 nhóm tên tệp trùng giữa các split; chưa test trên camera độc lập.
+                \item Chưa làm ablation tách riêng từng đóng góp của FPN, CIoU và Mosaic.
+                \item Ảnh $320{\times}320$ còn mờ với đầu cực nhỏ; hai nhóm đo trên phần cứng khác nhau.
             \end{itemize}
         \end{column}\hfill
         \begin{column}{0.32\linewidth}
@@ -831,9 +985,9 @@
             \textbf{\color{navy}3. Hướng phát triển}
             \vspace{4pt}
             \begin{itemize}\setlength{\itemsep}{5pt}
-                \item Đánh giá trên tập kiểm thử camera độc lập và bổ sung mẫu \texttt{no-helmet} khó.
-                \item Thử nghiệm $416$/$640$, Letterbox và distillation từ YOLOv8s.
-                \item Chuẩn hóa phép đo latency toàn pipeline tại \code{batch=1} trên cùng phần cứng.
+                \item Đánh giá trên tập test camera độc lập và bổ sung mẫu \texttt{no-helmet} khó.
+                \item Thử đầu vào $416$/$640$, Letterbox và chưng cất tri thức từ YOLOv8s.
+                \item Đo lại latency toàn pipeline ở \code{batch=1} trên cùng phần cứng.
             \end{itemize}
         \end{column}
     \end{columns}
@@ -846,15 +1000,15 @@
     \vspace*{0.21\paperheight}
     \hspace*{0.33\paperwidth}
     \begin{minipage}{0.56\paperwidth}
-        {\LARGE\bfseries\color{hustred} Cảm ơn Thầy và các bạn đã lắng nghe!}\\[10pt]
-        {\normalsize\color{navy}\textbf{Nhóm 4 -- IT3190 Nhập môn Học máy và Khai phá dữ liệu}}\\[4pt]
+        {\LARGE\bfseries\color{hustred} Cảm ơn Thầy và các bạn\\đã lắng nghe!}\\[10pt]
+        {\normalsize\color{navy}\textbf{Nhóm 4 -- IT3190\\Nhập môn Học máy và Khai phá dữ liệu}}\\[4pt]
         {\small\color{muted} Giảng viên hướng dẫn: PGS. TS Thân Quang Khoát}\\[8pt]
         {\small\color{hustblack}
         1. Trần Lê Ngọc Tâm -- \texttt{202416346}\\
         2. Nguyễn Phong -- \texttt{202400066}\\
         3. Bùi Tuấn Đạt -- \texttt{202400096}\\
         4. Nguyễn Hồng Đạt -- \texttt{202416153}}\\[10pt]
-        {\footnotesize\color{teal}\textbf{Rất mong nhận được góp ý và câu hỏi từ Thầy và các bạn!}}
+        {\footnotesize\color{teal}\textbf{Rất mong nhận được góp ý và câu hỏi từ Thầy và các bạn.}}
     \end{minipage}
 \end{frame}
 

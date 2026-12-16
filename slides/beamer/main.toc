@@ -2,5 +2,5 @@
 \beamer@sectionintoc {1}{Bài toán và Dữ liệu}{2}{0}{1}
 \beamer@sectionintoc {2}{Các mô hình Học máy cổ điển HOG--SVM}{4}{0}{2}
 \beamer@sectionintoc {3}{Tự cài đặt TinyYOLO bằng C++20}{7}{0}{3}
-\beamer@sectionintoc {4}{Kết quả thực nghiệm và Đánh giá}{15}{0}{4}
-\beamer@sectionintoc {5}{Kết luận và Hướng phát triển}{19}{0}{5}
+\beamer@sectionintoc {4}{Kết quả thực nghiệm và Đánh giá}{16}{0}{4}
+\beamer@sectionintoc {5}{Kết luận và Hướng phát triển}{20}{0}{5}
