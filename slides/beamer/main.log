@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.6.19)  16 DEC 2026 12:54
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex 2026.6.19)  16 DEC 2026 15:49
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1088,14 +1088,14 @@ LaTeX Font Info:    ... okay on input line 108.
 * layout: <same size as paper>
 * layoutoffset:(h,v)=(0.0pt,0.0pt)
 * modes: includehead includefoot 
-* h-part:(L,W,R)=(20.48601pt, 414.27206pt, 20.48601pt)
-* v-part:(T,H,B)=(0.0pt, 256.0748pt, 0.0pt)
-* \paperwidth=455.24408pt
-* \paperheight=256.0748pt
-* \textwidth=414.27206pt
-* \textheight=227.62207pt
-* \oddsidemargin=-51.78398pt
-* \evensidemargin=-51.78398pt
+* h-part:(L,W,R)=(15.6491pt, 332.89717pt, 15.6491pt)
+* v-part:(T,H,B)=(0.0pt, 273.14662pt, 0.0pt)
+* \paperwidth=364.19536pt
+* \paperheight=273.14662pt
+* \textwidth=332.89717pt
+* \textheight=244.6939pt
+* \oddsidemargin=-56.6209pt
+* \evensidemargin=-56.6209pt
 * \topmargin=-72.26999pt
 * \headheight=14.22636pt
 * \headsep=0.0pt
@@ -1284,30 +1284,70 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 )
 LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
 (Font)              scaled to size 5.60002pt on input line 115.
-File: ./res/bg-169-3.png Graphic file (type bmp)
-<./res/bg-169-3.png>
+File: ./res/bg-43-3.png Graphic file (type bmp)
+<./res/bg-43-3.png>
  [1
 
 ]
 LaTeX Font Info:    Font shape `TU/Menlo(0)/b/n' will be
 (Font)              scaled to size 6.40002pt on input line 163.
 
-Overfull \vbox (7.32951pt too high) has occurred while \output is active []
+Overfull \vbox (6.68211pt too high) has occurred while \output is active []
 
 
 [2
 
 ]
 LaTeX Font Info:    Font shape `TU/Menlo(0)/b/n' will be
-(Font)              scaled to size 5.60002pt on input line 200.
+(Font)              scaled to size 5.60002pt on input line 201.
+LaTeX Font Info:    Calculating math sizes for size <6.4> on input line 201.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.47997> not available
+(Font)              size <5> substituted on input line 201.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.2> not available
+(Font)              size <5> substituted on input line 201.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.47997> not available
+(Font)              size <5> substituted on input line 201.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.2> not available
+(Font)              size <5> substituted on input line 201.
+
+
+LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <4.47997> not available
+(Font)              size <4> substituted on input line 201.
+
 File: images/dataset_distribution.pdf Graphic file (type pdf)
 <use images/dataset_distribution.pdf>
- [3
+[3
 
 ]
+LaTeX Font Info:    Calculating math sizes for size <5.8> on input line 243.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.05998> not available
+(Font)              size <5> substituted on input line 243.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <2.9> not available
+(Font)              size <5> substituted on input line 243.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.05998> not available
+(Font)              size <5> substituted on input line 243.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <2.9> not available
+(Font)              size <5> substituted on input line 243.
+
 File: images/sliding_predictions.pdf Graphic file (type pdf)
 <use images/sliding_predictions.pdf>
- [4
+[4
 
 ]
 File: images/roi_predictions.pdf Graphic file (type pdf)
@@ -1320,94 +1360,115 @@ File: images/hybrid_predictions.pdf Graphic file (type pdf)
  [6
 
 ]
-Underfull \hbox (badness 1460) in paragraph at lines 363--363
-[]|\TU/AvenirNext(0)/m/n/7 Tensor 4D \TU/Menlo(0)/m/n/7 NCHW \TU/AvenirNext(0)/
-m/n/7 (giá trị & đạo hàm),
+LaTeX Font Info:    Calculating math sizes for size <6.2> on input line 359.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.33997> not available
+(Font)              size <5> substituted on input line 359.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.09999> not available
+(Font)              size <5> substituted on input line 359.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.33997> not available
+(Font)              size <5> substituted on input line 359.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.09999> not available
+(Font)              size <5> substituted on input line 359.
+
+LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
+(Font)              scaled to size 4.96pt on input line 359.
+
+Underfull \hbox (badness 10000) in paragraph at lines 359--359
+[]|\TU/Menlo(0)/m/n/6.2 sgemm\TU/AvenirNext(0)/m/n/6.2 , \TU/Menlo(0)/m/n/6.2 C
+onv2d\TU/AvenirNext(0)/m/n/6.2 , \TU/Menlo(0)/m/n/6.2 BatchNorm2d\TU/AvenirNext
+(0)/m/n/6.2 ,
  []
 
 
-Underfull \hbox (badness 2970) in paragraph at lines 363--363
-[]|\TU/Menlo(0)/m/n/7 sgemm\TU/AvenirNext(0)/m/n/7 , \TU/Menlo(0)/m/n/7 Conv2d\
-TU/AvenirNext(0)/m/n/7 , \TU/Menlo(0)/m/n/7 BatchNorm2d\TU/AvenirNext(0)/m/n/7 
-, \TU/Menlo(0)/m/n/7 LeakyReLU\TU/AvenirNext(0)/m/n/7 ,
+Underfull \hbox (badness 4726) in paragraph at lines 359--359
+[]|\TU/Menlo(0)/m/n/6.2 CIoU\TU/AvenirNext(0)/m/n/6.2 , BCE ổn định số, anchor
+ []
+
+
+Underfull \hbox (badness 4634) in paragraph at lines 359--359
+[]|\TU/Menlo(0)/m/n/6.2 AdamW\TU/AvenirNext(0)/m/n/6.2 , Global $[][]$ clip, Wa
+rmup
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 359--359
+[]|\TU/AvenirNext(0)/m/n/6.2 CLI: \TU/Menlo(0)/m/n/7 grad_check\TU/AvenirNext(0
+)/m/n/6.2 , \TU/Menlo(0)/m/n/7 train\TU/AvenirNext(0)/m/n/6.2 , \TU/Menlo(0)/m/
+n/7 eval\TU/AvenirNext(0)/m/n/6.2 ,
  []
 
 LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
-(Font)              scaled to size 7.20003pt on input line 363.
+(Font)              scaled to size 7.20003pt on input line 359.
+LaTeX Font Info:    Font shape `TU/Menlo(0)/b/n' will be
+(Font)              scaled to size 5.28001pt on input line 359.
 [7
 
 ]
 LaTeX Font Info:    Font shape `TU/Menlo(0)/b/n' will be
-(Font)              scaled to size 9.60004pt on input line 408.
+(Font)              scaled to size 8.00003pt on input line 404.
  [8
 
 ]
 LaTeX Font Info:    Font shape `TU/Menlo(0)/b/n' will be
-(Font)              scaled to size 4.00002pt on input line 502.
+(Font)              scaled to size 4.00002pt on input line 498.
  [9
 
 ]
 LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
-(Font)              scaled to size 4.00002pt on input line 560.
-LaTeX Font Info:    Calculating math sizes for size <6.5> on input line 560.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <6.5> not available
-(Font)              size <6> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.54997> not available
-(Font)              size <5> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.25> not available
-(Font)              size <5> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <6.5> not available
-(Font)              size <6> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.54997> not available
-(Font)              size <5> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.25> not available
-(Font)              size <5> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <6.5> not available
-(Font)              size <6> substituted on input line 560.
-
-
-LaTeX Font Warning: Font shape `OT1/cmr/m/n' in size <4.54997> not available
-(Font)              size <5> substituted on input line 560.
-
+(Font)              scaled to size 4.00002pt on input line 557.
 LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
-(Font)              scaled to size 5.20001pt on input line 560.
+(Font)              scaled to size 4.64001pt on input line 557.
+LaTeX Font Info:    Calculating math sizes for size <6.6> on input line 557.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.3> not available
+(Font)              size <5> substituted on input line 557.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.3> not available
+(Font)              size <5> substituted on input line 557.
+
 [10
 
 ]
 File: images/threads.pdf Graphic file (type pdf)
 <use images/threads.pdf>
- [11
+LaTeX Font Info:    Calculating math sizes for size <6.1> on input line 604.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <4.26997> not available
+(Font)              size <5> substituted on input line 604.
+
+
+LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.05> not available
+(Font)              size <5> substituted on input line 604.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <4.26997> not available
+(Font)              size <5> substituted on input line 604.
+
+
+LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.05> not available
+(Font)              size <5> substituted on input line 604.
+
+LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
+(Font)              scaled to size 4.88002pt on input line 604.
+[11
 
 ] [12
 
 ]
 File: images/tiny_v1_predictions.pdf Graphic file (type pdf)
 <use images/tiny_v1_predictions.pdf>
-LaTeX Font Info:    Calculating math sizes for size <6.6> on input line 720.
-
-
-LaTeX Font Warning: Font shape `OML/cmm/m/it' in size <3.3> not available
-(Font)              size <5> substituted on input line 720.
-
-
-LaTeX Font Warning: Font shape `OMS/cmsy/m/n' in size <3.3> not available
-(Font)              size <5> substituted on input line 720.
-
-[13
+ [13
 
 ]
 File: images/anchors.pdf Graphic file (type pdf)
@@ -1430,20 +1491,12 @@ File: images/yolov8s_predictions.pdf Graphic file (type pdf)
 
 ] [18
 
-]
-File: images/yolo_comparison.pdf Graphic file (type pdf)
-<use images/yolo_comparison.pdf>
- [19
+] [19
 
 ]
-LaTeX Font Info:    Font shape `TU/Menlo(0)/m/n' will be
-(Font)              scaled to size 6.40002pt on input line 994.
+File: ./res/bg-43-5.png Graphic file (type bmp)
+<./res/bg-43-5.png>
  [20
-
-]
-File: ./res/bg-169-5.png Graphic file (type bmp)
-<./res/bg-169-5.png>
- [21
 
 ]
 \tf@nav=\write6
@@ -1463,18 +1516,18 @@ L3 programming layer <2026-01-19>
 
 
 LaTeX Font Warning: Size substitutions with differences
-(Font)              up to 1.75pt have occurred.
+(Font)              up to 2.1pt have occurred.
 
 Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: D6513758F04341D14C902A1228A1F1D5;1113.
  ) 
 Here is how much of TeX's memory you used:
- 29199 strings out of 469709
- 638516 string characters out of 5466023
- 1091769 words of memory out of 5000000
- 57142 multiletter control sequences out of 15000+600000
- 640987 words of font info for 200 fonts, out of 8000000 for 9000
+ 29310 strings out of 469709
+ 642238 string characters out of 5466023
+ 1091714 words of memory out of 5000000
+ 57220 multiletter control sequences out of 15000+600000
+ 645818 words of font info for 258 fonts, out of 8000000 for 9000
  319 hyphenation exceptions out of 8191
  101i,22n,107p,417b,1153s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on main.pdf (21 pages).
+Output written on main.pdf (20 pages).

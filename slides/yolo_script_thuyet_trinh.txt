@@ -284,13 +284,15 @@ SLIDE 13 — TINYYOLO V2: KIẾN TRÚC RESNET-FPN 3 TẦNG & 9 ANCHORS (568-619)
 quyết bài toán loss MSE và tình trạng overfitting của v1."
 
 --------------------------------------------------------------------------------
-SLIDE 14 — TINYYOLO V2: CIOU LOSS, IOU-AWARE OBJECTNESS & MOSAIC (620-655)
+SLIDE 14 (TRANG 14/19 TRONG PDF) — ĐẦU RA ANCHOR, CIOU LOSS & MOSAIC
 --------------------------------------------------------------------------------
-[1. Giải mã & Complete IoU (CIoU) Loss]
-- Ghép anchor kiểu đa mẫu dương: nhận mọi anchor có tỷ lệ cạnh thỏa điều kiện
-  max(w/a_w, a_w/w) < 4 và max(h/a_h, a_h/h) < 4.
-- Giải mã tọa độ mượt:
-  c_x = (j + 2×σ(t_x) − 0,5) / S,   w = a_w × [2×σ(t_w)]².
+[1. Đầu ra theo Anchor & Complete IoU (CIoU) Loss]
+- Khác TinyYOLO v1 (đoán thẳng w, h): ở v2 mỗi anchor xuất riêng 7 giá trị
+  (t_x, t_y, t_w, t_h, obj, c_0, c_1), trong đó (t_w, t_h) chỉ là độ co giãn
+  quanh kích thước mẫu (a_w, a_h):
+  c_x = (j + 2×σ(t_x) − 0,5) / S,   w = a_w × [2×σ(t_w)]² (tương tự c_y, h).
+- Ghép anchor lúc train: nhận mọi anchor có tỷ lệ cạnh thỏa điều kiện
+  max(w/a_w, a_w/w) < 4 và max(h/a_h, a_h/h) < 4 (tự chia đầu nhỏ-vừa-lớn vào P3/P4/P5).
 - CIoU Loss (ε = 10^-7) tối ưu đồng thời 3 yếu tố:
   L_CIoU = 1 − IoU + ρ²(b, g)/c² + α×v,
   (với v đo sai lệch tỷ lệ khung hình: (4/π²) × (arctan(w_G/h_G) − arctan(w_B/h_B))²).
@@ -382,31 +384,16 @@ Nhóm YOLO (834 ảnh / 2.603 box):
    TinyYOLO đo forward+decode+NMS trên Apple M5 Pro (b=16 và b=1, v2 tại
    conf=0,25); YOLOv8s tốn 147,90 ms infer CPU (0,8 ms GPU MPS).
 
---------------------------------------------------------------------------------
-SLIDE 18 — SO SÁNH TRỰC QUAN: TINYYOLO V1 → V2 VS YOLOV8S (780-800)
---------------------------------------------------------------------------------
-[3 điểm chốt khi chỉ vào biểu đồ yolo_comparison.pdf]
-1. Bước nhảy v1 → v2 (+45,94%):
-   Giảm xung đột ô lưới (15,21% → 2,15%) cùng CIoU và Mosaic giúp v2 phát hiện
-   tốt cả vùng đầu rất nhỏ và các trường hợp chồng lấp mà v1 bỏ sót hàng loạt.
-2. TinyYOLO v2 vs YOLOv8s:
-   Dù train hoàn toàn từ đầu (không pretrain) ở đầu vào 320×320, v2 vẫn đạt tới
-   82,1% độ chính xác của YOLOv8s (77,19 / 94,02), trong khi gọn hơn 3,77× về
-   số tham số, thấp hơn 14,2× về GFLOPs, và chạy CPU nhanh hơn hẳn.
-3. Lý giải khoảng cách 16,83% còn lại:
-   Đến từ 3 yếu tố có thể kiểm chứng: (1) trọng số pretraining trên COCO của
-   YOLOv8s, (2) độ phân giải 640×640 Letterbox giữ chi tiết đầu nhỏ sắc nét
-   hơn 320×320, và (3) kiến trúc PAN-FPN + DFL hiện đại hơn.
-
-[Câu chuyển sang Slide 19 (nếu bạn nói tiếp hoặc nhường bạn chốt bài)]
-- Nếu nhường bạn khác nói Slide 19: "Đó là toàn bộ quá trình cài đặt và đối
-  chiếu các mô hình YOLO; phần kết luận và hướng phát triển tiếp theo xin mời
-  bạn ... trình bày."
-- Nếu bạn chốt luôn Slide 19: nhấn 3 ý đạt được, 3 hạn chế trung thực (122 nhóm
-  tên nguồn across splits, chưa có ablation study tách riêng từng thành phần,
-  đầu vào 320 hạn chế với đầu cực nhỏ + độ lệch phần cứng đo), và 3 hướng phát
-  triển (test camera độc lập, thử 416/640 Letterbox + distillation từ YOLOv8s,
-  chuẩn hóa latency batch=1 trên cùng phần cứng).
+[Câu chuyển sang Slide Kết luận (Trang 18/18)]
+- Nếu nhường bạn khác nói Slide 18/18: "Từ bảng benchmark này có thể thấy
+  TinyYOLO v2 tự cài C++20 đã đạt 82,1% độ chính xác của YOLOv8s dù nhỏ hơn
+  3,77× và GFLOPs thấp hơn 14,2×; phần kết luận và hướng phát triển tiếp theo
+  xin mời bạn ... trình bày."
+- Nếu bạn chốt luôn Slide 18/18: nhấn 3 ý đạt được, 3 hạn chế trung thực (122
+  nhóm tên tệp trùng giữa các split, chưa làm ablation tách riêng FPN/CIoU/Mosaic,
+  ảnh 320 còn mờ với đầu cực nhỏ + hai nhóm đo trên phần cứng khác nhau), và
+  3 hướng phát triển (test camera độc lập, thử 416/640 Letterbox + distillation
+  từ YOLOv8s, đo lại latency batch=1 trên cùng phần cứng).
 
 ================================================================================
 PHẦN 3: BỘ CÂU HỎI PHẢN BIỆN HAY GẶP & TRẢ LỜI GỌN
