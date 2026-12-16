@@ -287,10 +287,7 @@
             \scriptsize
             \textbf{\color{navy}Kiến trúc Hybrid (PyTorch CPU + C++23)}\\[2pt]
             \begin{itemize}\setlength{\itemsep}{2pt}
-                \item \textbf{Khoanh đầu:} MobileNetV3-Small (ImageNet, frozen) + CenterNet head ($384\times384$, $s=4$, 5.924 ảnh):
-                \[
-                    L_{\text{head}} = L_{\text{focal}} + L_{\text{size}} + L_{\text{offset}}.
-                \]
+                \item \textbf{Khoanh đầu:} MobileNetV3-Small (ImageNet, frozen) + CenterNet head ($384\times384$, $s=4$, 5.924 ảnh).
             \end{itemize}
             \vspace{2pt}
             \setlength{\tabcolsep}{2.5pt}
@@ -308,7 +305,7 @@
         \begin{column}{0.53\linewidth}
             \centering
             \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.57\textheight,keepaspectratio]{hybrid_predictions.pdf}\\[4pt]
-            {\scriptsize\color{teal}\textbf{Kết quả:} Head recall \textbf{51,84\%}, mAP50 \textbf{9,39\%}; lớp \texttt{no-helmet} chỉ đạt \textbf{0,69\%} do lệch crop và giới hạn HOG.}
+            {\scriptsize\color{teal}\textbf{Kết quả:} Head recall \textbf{51,84\%}, mAP50 \textbf{9,39\%}.}
         \end{column}
     \end{columns}
 \end{frame}
