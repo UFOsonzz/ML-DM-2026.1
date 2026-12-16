@@ -1,0 +1,28 @@
+\frametitle{E1: Kế hoạch vật lý SPJ và Spark UI Timeline}
+\framesubtitle{Chương 6: Thí nghiệm E1 (Hình 6.2 trong báo cáo)}
+    \begin{columns}[T]
+        \begin{column}{0.43\linewidth}
+            \footnotesize
+            \textbf{\color{navy}Kế hoạch vật lý rút gọn của \texttt{b\_spj\_bucketed}:}
+            \vspace{3pt}
+            \begin{lstlisting}
++- Exchange (13) -> Exchange (10)
+   -> * SortMergeJoin Inner (7)
+      :- BatchScan lake.layouts.wt_bkt (1)
+      :    [bucket(32, work_id)]
+      +- BatchScan lake.layouts.wi_bkt (4)
+           [bucket(32, work_id)]
+            \end{lstlisting}
+            \vspace{5pt}
+            \begin{itemize}\setlength{\itemsep}{4pt}
+                \item Spark nhận diện hai bảng nguồn trong \texttt{lake.layouts} cùng phân bucket \texttt{bucket(32, work\_id)}.
+                \item Loại bỏ cặp \texttt{Exchange} + \texttt{Sort} cho nhánh phép nối, chỉ giữ phần shuffle tổng hợp đầu ra.
+                \item Toàn bộ 200 task ở Stage 52 hoàn tất đồng đều, không có straggler và 0,0 MiB tràn đĩa.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.55\linewidth}
+            \centering
+            \framedimg[width=\dimexpr\linewidth-4pt\relax,height=0.71\textheight,keepaspectratio]{e1_spj_timeline.png}\\[3pt]
+            {\tiny\color{muted} Spark UI Stage 52 của \texttt{b\_spj\_bucketed}: phân bố thời gian 200 task rất đồng đều.}
+        \end{column}
+    \end{columns}

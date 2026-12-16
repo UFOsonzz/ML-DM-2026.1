@@ -1,0 +1,16 @@
+{
+  "v1": {
+    "epochs": 50,
+    "best_epoch": 49,
+    "best_val_map50": 0.308125,
+    "epoch_seconds_sum": 2703.5592,
+    "val_loss_increases": 31
+  },
+  "v2": {
+    "epochs": 80,
+    "best_epoch": 78,
+    "best_val_map50": 0.762205,
+    "epoch_seconds_sum": 6315.2889,
+    "val_loss_increases": 24
+  }
+}

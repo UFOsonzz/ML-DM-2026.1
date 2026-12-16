@@ -1,0 +1,26 @@
+{
+  "train": {
+    "images": 5793,
+    "helmet": 12832,
+    "no_helmet": 5545,
+    "boxes": 18377
+  },
+  "val": {
+    "images": 1647,
+    "helmet": 3489,
+    "no_helmet": 1683,
+    "boxes": 5172
+  },
+  "test": {
+    "images": 834,
+    "helmet": 1786,
+    "no_helmet": 817,
+    "boxes": 2603
+  },
+  "test_small_area_lt_0_0025": 1246,
+  "test_v1_cell_collisions": {
+    "10": 396,
+    "20": 143,
+    "40": 47
+  }
+}

@@ -1,0 +1,34 @@
+\nextpage
+\section{Kết luận}
+Quá trình thử nghiệm bắt đầu bằng HOG--SVM và thay đổi lần lượt cách tìm vùng đầu. ROI nâng Head $F_1$ từ 15,79\% lên 28,87\%; mạng khoanh vùng trong Hybrid nâng tiếp lên 36,85\% trên giao thức 688 ảnh. Tuy vậy, mAP@0.5 hai lớp của cấu hình tốt nhất trong nhóm này đạt 9,39\%. Lỗi nền, crop lệch và lớp no-helmet cho thấy đặc trưng thủ công còn hạn chế với dữ liệu nhiều tỉ lệ và bối cảnh phức tạp.
+
+Với nhánh YOLO, nhóm tự xây dựng các phép toán và quá trình học bằng C++20, bao gồm tensor NCHW, convolution im2col/GEMM, backpropagation, BatchNorm, AdamW, augmentation và đánh giá. TinyYOLO v1 tạo một mô hình single-scale gọn nhẹ, đạt mAP@0.5 bằng 31,25\% trên 834 ảnh. Phân tích xung đột grid cell và đầu nhỏ dẫn tới v2 với residual backbone, FPN ba tầng, chín anchors, CIoU và Mosaic. Cấu hình v2 đạt 77,19\%, trong khi YOLOv8s pretrained đạt 94,02\% trên cùng split YOLO.
+
+Hướng phát triển tiếp theo là đánh giá theo camera/video độc lập, bổ sung mẫu no-helmet khó và chuẩn hóa các khung bao chưa nhất quán. Về mô hình, có thể khảo sát độ phân giải 416 hoặc 640 cho đầu nhỏ, cùng pretraining hoặc distillation từ YOLOv8s. Cần đo riêng đóng góp của FPN, CIoU và Mosaic bằng thí nghiệm loại bỏ từng thành phần, đồng thời đo latency toàn pipeline ở batch 1. Các bước này giúp chọn mô hình dựa trên cả chất lượng và chi phí triển khai thực tế.
+
+\medskip
+\noindent Nhóm 4 xin trân trọng cảm ơn thầy \textbf{PGS. TS Thân Quang Khoát} đã hướng dẫn và cung cấp những kiến thức nền tảng trong học phần Nhập môn Học máy và Khai phá dữ liệu, giúp nhóm vận dụng các phương pháp học máy vào bài toán và từng bước xây dựng, đánh giá hệ thống phát hiện mũ bảo hiểm.
+
+\medskip
+\begingroup
+\fontsize{10.5pt}{12.5pt}\selectfont
+\let\chapter\subsection
+\begin{thebibliography}{99}
+\setlength{\itemsep}{3pt}
+\bibitem{dataset} Hello OG. \emph{Helmet and Number Plate Detection for Motorbike Safety}, Roboflow Universe, v1, CC BY 4.0. \href{https://universe.roboflow.com/hello-og/helmet-and-number-plate-detection-for-motorbike-safety-iityz-9ttcn/dataset/1}{Trang dữ liệu và giấy phép}.
+\bibitem{hog} N. Dalal, B. Triggs. \emph{Histograms of Oriented Gradients for Human Detection}. CVPR, 2005. \href{https://people.eecs.berkeley.edu/~efros/courses/AP06/Papers/dalal-cvpr-05.pdf}{Bản bài báo}.
+\bibitem{felzenszwalb} P. F. Felzenszwalb, D. P. Huttenlocher. \emph{Efficient Graph-Based Image Segmentation}. IJCV, 2004.
+\bibitem{uijlings} J. R. R. Uijlings và cộng sự. \emph{Selective Search for Object Recognition}. IJCV, 2013.
+\bibitem{mobilenetv3} A. Howard và cộng sự. \emph{Searching for MobileNetV3}. ICCV, 2019.
+\bibitem{centernet} X. Zhou, D. Wang, P. Kr\"ahenb\"uhl. \emph{Objects as Points}. arXiv:1904.07850, 2019.
+\bibitem{yolo} J. Redmon, S. Divvala, R. Girshick, A. Farhadi. \emph{You Only Look Once: Unified, Real-Time Object Detection}. CVPR, 2016. \href{https://arxiv.org/abs/1506.02640}{arXiv:1506.02640}.
+\bibitem{resnet} K. He, X. Zhang, S. Ren, J. Sun. \emph{Deep Residual Learning for Image Recognition}. CVPR, 2016.
+\bibitem{fpn} T.-Y. Lin và cộng sự. \emph{Feature Pyramid Networks for Object Detection}. CVPR, 2017. \href{https://arxiv.org/abs/1612.03144}{arXiv:1612.03144}.
+\bibitem{ciou} Z. Zheng và cộng sự. \emph{Distance-IoU Loss: Faster and Better Learning for Bounding Box Regression}. AAAI, 2020. \href{https://arxiv.org/abs/1911.08287}{arXiv:1911.08287}.
+\bibitem{yolov4} A. Bochkovskiy, C.-Y. Wang, H.-Y. M. Liao. \emph{YOLOv4: Optimal Speed and Accuracy of Object Detection}. arXiv:2004.10934, 2020.
+\bibitem{batchnorm} S. Ioffe, C. Szegedy. \emph{Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift}. ICML, 2015.
+\bibitem{kaiming} K. He và cộng sự. \emph{Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification}. ICCV, 2015.
+\bibitem{adamw} I. Loshchilov, F. Hutter. \emph{Decoupled Weight Decay Regularization}. ICLR, 2019.
+\bibitem{ultralytics} Ultralytics. \emph{YOLOv8: Models and Usage}. \href{https://docs.ultralytics.com/models/yolov8/}{Tài liệu mô hình và hướng dẫn sử dụng chính thức}.
+\end{thebibliography}
+\endgroup

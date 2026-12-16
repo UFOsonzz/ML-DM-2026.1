@@ -1,0 +1,21 @@
+{
+  "data/processed/dataset.json": "98fa24913719a84930a0b5f95bd450c35c6bf441060e1ecb100237fad359b538",
+  "data/raw/hello-og-helmet-safety/train/images/100_07d3920a_cc07_4272_94e5_60194f001537_jpeg_jpg.rf.973f35aba8b556ac90d212615b1dcf01.jpg": "ee7c511eaafc376ea005b9bb92301dd635482e82197771ad6eebdb3b833de0c2",
+  "data/raw/hello-og-helmet-safety/train/images/5207049-uhd_2160_3840_25fps_mp4-0000_jpg.rf.6b57cb10eb6a03e374eb340fde7cbbee.jpg": "a663f98c4e2094aa5538afbcefa4e8c2c5b71e1d074e6e42d8f44ca85eb78ebb",
+  "data/raw/hello-og-helmet-safety/valid/images/4c3e5038-bc76-49c2-bcfe-c9ef8207b027_out0054_jpg.rf.52492c452a363ac8df63852c130f890d.jpg": "0719094d52c74223392dcb9a0a57cf02b8bb14b7a81d755a891521476cec707c",
+  "reports/hybrid/predictions_test_hog.json.gz": "21deab40f80af019540b652bf19d7190da0c0f00577c16c97df0dbedb749b364",
+  "reports/improved/predictions_test_plain.json.gz": "d3684293a8560c7e2d8475cefc160ae6fe0206d5cabe8b1b99b7e468885bd770",
+  "reports/roi/predictions_test_plain.json.gz": "1ada4708ec31af093fccfc9e4d4f7f38407b63f9456b3c389a437dbed7b13325",
+  "runs/pipeline/predictions/yolov8s_helmet/1042_jpg.rf.dba4faad1ab7deafa2257179ee3843e5.jpg": "e27f84ef7332256dafaeb5e5e2aec29e5bda77659335063884893ae404097994",
+  "runs/pipeline/predictions/yolov8s_helmet/106_e55259f6_c13e_4b7d_a2a3_de0c70f00f5f_jpeg_jpg.rf.8105651101108afb21f07fd2d0c89df4.jpg": "e90abbdb08dde38409739c3d929558f6ff6e03da23ac3fc833e61282888e9762",
+  "runs/pipeline/predictions/yolov8s_helmet/13275194-hd_1920_1080_60fps_mp4-0000_jpg.rf.ed0c2cbfa19f2799c26d6fbe0095f802.jpg": "d430ea49e664ed96cda1ccae62f33c0ade279e363ec2ea55ea76550e4aca3a6e",
+  "runs/yolo_cpp/tiny_yolo_helmet/predictions/1042_jpg.rf.dba4faad1ab7deafa2257179ee3843e5.png": "8cbc768cdc6cfc66e488429026d41055c2a84a5843374beaf98be07ecf1cb147",
+  "runs/yolo_cpp/tiny_yolo_helmet/predictions/106_e55259f6_c13e_4b7d_a2a3_de0c70f00f5f_jpeg_jpg.rf.8105651101108afb21f07fd2d0c89df4.png": "5d51327e6fff3eed93bb2067f43b32197b528c064c2978589e08935db5f1c1e4",
+  "runs/yolo_cpp/tiny_yolo_helmet/predictions/13275194-hd_1920_1080_60fps_mp4-0000_jpg.rf.ed0c2cbfa19f2799c26d6fbe0095f802.png": "d90b2c3f00b24ce366045346bf54ff966a956cc0308abface395324224a8d439",
+  "runs/yolo_cpp/tiny_yolo_helmet/results.csv": "73b8ade5adff5d237c90a2a8b49a8a42e6b4ab4b2d0859047e5ec431b98b7701",
+  "runs/yolo_cpp/tiny_yolo_v2_helmet/predictions/1042_jpg.rf.dba4faad1ab7deafa2257179ee3843e5.png": "8571ae84d495f21af397268acaaa3c978a87fad1e405b5489e69697e09e7c0ac",
+  "runs/yolo_cpp/tiny_yolo_v2_helmet/predictions/106_e55259f6_c13e_4b7d_a2a3_de0c70f00f5f_jpeg_jpg.rf.8105651101108afb21f07fd2d0c89df4.png": "51fa50e564de066850b589958a855e392702e709203f4c2ba6e67af22017335d",
+  "runs/yolo_cpp/tiny_yolo_v2_helmet/predictions/13275194-hd_1920_1080_60fps_mp4-0000_jpg.rf.ed0c2cbfa19f2799c26d6fbe0095f802.png": "3b28eddc897db185e4354fb9a1ef1a2f4b1d118c2e406eb30b769a5144a70f01",
+  "runs/yolo_cpp/tiny_yolo_v2_helmet/results.csv": "849a9c4508b65513f97d4a302d35736b23d05d7f4fb9bf12a96008dd7aac48a1",
+  "src/yolo_cpp/REPORT.md": "11979185dbb3588ad62b06d019f0edb642517fceb8123aec2e0c6c62908c062c"
+}

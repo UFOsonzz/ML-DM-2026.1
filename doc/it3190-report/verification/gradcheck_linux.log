@@ -1,0 +1,14 @@
+[grad_check] Backend: Pure C++ fallback (sgemm)
+LeakyReLU(0.1)                             | input_err=1.59e-05 -> PASS
+MaxPool2d(k=2, s=2)                        | input_err=4.87e-07 -> PASS
+BatchNorm2d(C=3)                           | input_err=7.47e-03 p0_err=6.36e-06 p1_err=1.14e-05 -> PASS
+Conv2d(2->3, k=3, s=1, p=1, bias)          | input_err=2.14e-03 p0_err=1.31e-04 p1_err=2.74e-05 -> PASS
+Conv2d(3->2, k=3, s=2, p=1, nobias)        | input_err=1.60e-03 p0_err=2.11e-04 -> PASS
+Block(Conv->BN->LeakyReLU->MaxPool)        | input_err=3.93e-01 p0_err=1.00e+00 p1_err=7.19e-05 p2_err=1.03e-01 -> FAIL
+Upsample2x(3x4->6x8)                       | input_err=1.14e-05 -> PASS
+ResBlock(C=4, smooth)                      | input_err=1.95e-03 p0_err=1.26e-02 p1_err=7.14e-05 p2_err=2.23e-04 p3_err=8.66e-03 p4_err=4.99e-05 p5_err=4.47e-05 -> PASS
+CIoU(box_loss_and_grad)                    | pred_err=9.22e-04 -> PASS
+YoloLoss(3-scale, CIoU, 9 anchors)         | pred_err=1.17e-03 -> PASS
+TinyYOLO(3-scale ResNet-FPN e2e)           | cos_sim=0.99986 med_err=3.81e-03 -> PASS
+
+Summary: SOME CHECKS FAILED!

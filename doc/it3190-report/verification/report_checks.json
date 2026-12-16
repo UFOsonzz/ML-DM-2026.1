@@ -1,0 +1,60 @@
+{
+  "report_sha256": "873bdb3c04d7bd554ccfa8c36e80987c71a62041e377c9d6a8262f41533a9afd",
+  "pages": 24,
+  "prediction_figures_present": true,
+  "figures": 12,
+  "references_cited": 6,
+  "source_files_verified": 19,
+  "typesetting_errors": [],
+  "retained_metrics": {
+    "improved": {
+      "head_f1": 0.15789473684210525,
+      "map50": 0.03365175446823507,
+      "source_sha256": "fd58f0b6e325cdd440f346318451a9dd2403128daa01d1b1fd0232c5a197e7fb"
+    },
+    "roi": {
+      "head_f1": 0.2886850152905199,
+      "map50": 0.06383412093389976,
+      "source_sha256": "a6ae4fc4bc8699cb0936c9facf129baf9948955f1211c18e99ddbe0a60fcc817"
+    },
+    "hybrid": {
+      "head_f1": 0.3684627575277338,
+      "map50": 0.09387905232215801,
+      "source_sha256": "3e3e9afead47e4067c47cf06ae1b41af490bea7d39bd5465ba1bf16e36d88693"
+    }
+  },
+  "yolo_logs": {
+    "v1": {
+      "test_map50": 0.3125,
+      "best_epoch": 49,
+      "best_val_map50": 0.308125,
+      "training_seconds": 2703.5592
+    },
+    "v2": {
+      "test_map50": 0.7719,
+      "best_epoch": 78,
+      "best_val_map50": 0.762205,
+      "training_seconds": 6315.2889
+    }
+  },
+  "unified_benchmark": {
+    "models": 6,
+    "test_scopes": [
+      "688 images / 897 boxes",
+      "834 images / 2603 boxes"
+    ],
+    "hog_runtime_mean_of_medians_ms_4_threads": {
+      "improved": 260.69810533469234,
+      "roi": 307.8788253333187,
+      "hybrid": 33.37711433353737
+    }
+  },
+  "linux_gradient_check": {
+    "pass": 10,
+    "fail": 1,
+    "status": "reported in section 5.4",
+    "step_probe": "block passes with delta=0.001; original test unchanged"
+  },
+  "models_retrained": false,
+  "visual_review": "All 24 pages rendered; formulas, unified benchmark, predictions and conclusion inspected"
+}

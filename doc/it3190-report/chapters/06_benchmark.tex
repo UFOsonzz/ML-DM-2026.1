@@ -1,0 +1,50 @@
+\subsection{Benchmark tổng hợp}
+Sáu cấu hình được đánh giá bằng AP theo từng lớp và mAP. Bảng~\ref{tab:benchmark-all} tổng hợp kết quả test, cùng quy mô tập đánh giá cho từng nhóm mô hình.
+
+\begin{table}[H]\centering
+\caption{Benchmark detection của toàn bộ các mô hình (đơn vị: \%).}
+\label{tab:benchmark-all}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{Yrrrrr}
+\toprule
+Mô hình & \shortstack{Test\\ảnh / box} & \shortstack{AP50\\helmet} & \shortstack{AP50\\no-helmet} & mAP50 & mAP50:95\\
+\midrule
+Sliding window + HOG--SVM & 688 / 897 & 3,38 & 3,35 & 3,37 & 1,51\\
+ROI + HOG--SVM & 688 / 897 & 10,85 & 1,92 & 6,38 & 3,09\\
+Hybrid + HOG--SVM & 688 / 897 & 18,08 & 0,69 & 9,39 & 2,55\\
+\midrule
+TinyYOLO v1 & 834 / 2.603 & 35,5 & 27,0 & 31,25 & ---\\
+TinyYOLO v2 & 834 / 2.603 & 80,0 & 74,3 & 77,19 & ---\\
+YOLOv8s pretrained & 834 / 2.603 & 94,4 & 93,6 & 94,02 & 68,08\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nhóm HOG dùng test theo nhóm nguồn, giới hạn tối đa ba đầu gán nhãn mỗi ảnh; nhóm YOLO dùng split nguồn sau lọc hai lớp. Sliding window và ROI giữ tối đa ba dự đoán; Hybrid và YOLO giữ số box theo confidence và NMS. AP của C++ dùng tích phân toàn điểm, YOLOv8s dùng evaluator Ultralytics; giá trị \code{AP50} từng lớp của nhóm YOLO hiển thị $1$ chữ số thập phân theo định dạng log đánh giá, còn nhóm HOG lấy $2$ chữ số từ JSON; dấu gạch biểu thị chỉ số chưa được đo.
+
+ROI cải thiện khả năng khoanh đầu, còn Hybrid tăng recall nhưng AP no-helmet vẫn thấp. Các mô hình YOLO học cả vị trí và lớp, đạt AP cao hơn ở hai lớp trên thiết lập test tương ứng. Pretraining của MobileNetV3 và YOLOv8s, số ảnh train và cách chia dữ liệu đều ảnh hưởng đến kết quả.
+
+\begin{table}[H]\centering
+\caption{Thời gian xử lý mỗi ảnh trong các cấu hình CPU.}
+\label{tab:runtime-all}
+\small
+\begin{tabularx}{\linewidth}{Ylrr}
+\toprule
+Mô hình & CPU & Batch & ms/ảnh\\
+\midrule
+Sliding window + HOG--SVM & Intel i5-8250U & 1 & 260,70\\
+ROI + HOG--SVM & Intel i5-8250U & 1 & 307,88\\
+Hybrid + HOG--SVM & Intel i5-8250U & 1 & 33,38\\
+\midrule
+TinyYOLO v1 & Apple M5 Pro & 16 & 3,34\\
+TinyYOLO v2 & Apple M5 Pro & 16 & 4,07\\
+TinyYOLO v1 & Apple M5 Pro & 1 & 7,73\\
+TinyYOLO v2 & Apple M5 Pro & 1 & 12,30\\
+YOLOv8s & Apple M5 Pro & 1 & 147,90\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Các cấu hình HOG dùng 4 luồng; số liệu là trung bình median của 5 lần chạy trên mỗi ảnh trong 3 ảnh validation. Sliding window và ROI tính cả khởi động tiến trình, đọc PGM/PPM và detection, chưa tính decode JPEG. Hybrid tính cả decode JPEG, mạng khoanh đầu và HOG--SVM, với mạng được nạp sẵn. Chi phí đề xuất gần 5.000 ROI làm phương pháp gộp vùng chậm hơn sliding window trong phép đo này.
+
+TinyYOLO đo forward, decode và NMS sau khi nạp batch; v2 dùng confidence 0,25. YOLOv8s ghi 147,90 ms cho inference, khoảng 151,10 ms khi tính thêm tiền/hậu xử lý. Phần cứng, batch và phạm vi đo khác nhau giữa các nhóm; benchmark triển khai cần thống nhất toàn pipeline ở batch 1 trên cùng thiết bị.

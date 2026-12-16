@@ -1,0 +1,454 @@
+================================================================================
+CẨM NANG THUYẾT TRÌNH PHẦN YOLO (SLIDE 07 → SLIDE 18)
+Đề tài: Phát hiện đội mũ bảo hiểm xe máy bằng Học máy cổ điển và YOLO
+Tài liệu bám sát: slides/beamer/main.tex & doc/it3190-report/
+================================================================================
+
+================================================================================
+PHẦN 1: MẠCH KỂ CHUYỆN TỔNG THỂ (4 CHẶNG LOGIC)
+================================================================================
+
+Khi cầm mic phần YOLO, giữ đúng 4 chặng logic này để nói mượt, không bị đọc
+chữ trên slide:
+
+1. Cầu nối (cuối Slide 06 → Slide 07):
+   - ML cổ điển đã chạm trần vì đặc trưng thủ công HOG. Ngay cả khi cho vùng
+     đầu chuẩn (oracle box), Linear SVM cũng chỉ đạt 65,77% accuracy; cấu hình
+     Hybrid tốt nhất cũng chỉ đạt 9,39% mAP@0.5 (lớp no-helmet chỉ 0,69%).
+   - Vì vậy cần chuyển sang hướng học đặc trưng đầu-cuối (end-to-end) theo
+     kiểu YOLO.
+
+2. Chặng 1 — Động cơ C++20 From Scratch (Slides 07–10):
+   - Nhóm không chỉ gọi hàm train có sẵn từ framework, mà tự xây dựng toàn bộ
+     động cơ Deep Learning bằng C++20 thuần.
+   - Trọng tâm chứng minh 2 điều:
+     + Đúng toán học: kiểm chứng đạo hàm số (grad_check) đạt 11/11 PASS.
+     + Đủ nhanh để train trên CPU: im2col + sgemm + ThreadPool tăng tốc 4,35×.
+
+3. Chặng 2 — TinyYOLO v1 & Chẩn đoán nút thắt (Slides 11–12):
+   - Bản v1 tối giản đạt 31,25% mAP@0.5 (gấp >3× Hybrid HOG-SVM).
+   - Quan trọng hơn con số: chỉ mặt đặt tên đúng 3 nút thắt gốc rễ:
+     (1) Xung đột ô lưới 10×10 làm mất 15,21% box test.
+     (2) Overfitting sớm (val_loss chạm đáy ở Epoch 8 rồi tăng vọt).
+     (3) Hàm loss MSE không tối ưu trực tiếp hình học IoU.
+
+4. Chặng 3 & 4 — TinyYOLO v2 chữa đúng 3 bệnh & Đối chiếu YOLOv8s (Slides 13–18):
+   - Thiết kế v2 (ResNet-FPN 3 tầng + 9 K-means anchors + CIoU + Mosaic) kéo
+     mAP@0.5 từ 31,25% lên 77,19% (+45,94%).
+   - Đặt cạnh mốc trên YOLOv8s pretrained COCO (94,02%) để phân tích công bằng
+     sự đánh đổi giữa độ chính xác, kích thước mô hình và tốc độ CPU.
+
+================================================================================
+PHẦN 2: KỊCH BẢN & GIẢI THÍCH CHI TIẾT TỪNG SLIDE (SLIDE 07 → SLIDE 18)
+================================================================================
+
+--------------------------------------------------------------------------------
+SLIDE 07 — TỔNG QUAN TINYYOLO C++20 FROM SCRATCH (main.tex:320-365)
+--------------------------------------------------------------------------------
+[Thông điệp cốt lõi]
+Toàn bộ động cơ huấn luyện và suy luận TinyYOLO gồm 3.777 dòng C++20 thuần
+trong src/yolo_cpp/, hoàn toàn không phụ thuộc bất kỳ thư viện Deep Learning hay
+Computer Vision nào (không PyTorch, LibTorch, ONNX, OpenCV, hay OpenMP). Thư
+viện ngoài duy nhất là stb_image / stb_image_write chỉ để đọc/ghi pixel ảnh
+PNG/JPEG thô.
+
+[Cách nói nhanh bảng module — gom thành 4 tầng thay vì đọc từng dòng]
+- Tầng lõi tính toán:
+  + include/tensor.hpp (87 dòng): Tensor 4D NCHW (data, grad), Kaiming/Xavier.
+  + include/thread_pool.hpp (188 dòng): Bộ lập lịch đa luồng ThreadPool C++20.
+  + include/layers.hpp (732 dòng): sgemm, Conv2d, BatchNorm2d, LeakyReLU,
+    MaxPool2d, Upsample2x.
+- Tầng mô hình & huấn luyện:
+  + include/model.hpp (423 dòng): ConvBNAct, ResBlock, FPN, lưu/nạp .bin.
+  + include/loss.hpp (362 dòng): CIoU, BCE ổn định số, anchor match, YoloLoss.
+  + include/optimizer.hpp (128 dòng): AdamW, Global L2 clip, Warmup Cosine.
+- Tầng dữ liệu & đánh giá:
+  + include/dataset.hpp (370 dòng): stb_image, bilinear resize, Mosaic, Jitter.
+  + include/metrics.hpp (302 dòng): Decode logits, NMS, AP@0.5, mAP@0.5.
+- Tầng thực thi CLI:
+  + src/*.cpp (1.046 dòng): Các lệnh grad_check, train, eval, predict.
+
+[Điểm nhấn kỹ thuật — Đa nền tảng qua CMake]
+- Trên macOS: liên kết Apple Accelerate (cblas_sgemm) tận dụng phần cứng.
+- Trên Linux/Windows: tự động chuyển sang Pure C++ sgemm fallback.
+- Định dạng checkpoint .bin tự chủ: lưu kèm cấu hình mạng và thống kê chuẩn hóa
+  của BatchNorm2d để suy luận độc lập.
+
+[Câu nối sang Slide 08]
+"Để động cơ tự viết chạy nhanh và quản lý bộ nhớ gọn gàng ở tầng thấp nhất,
+em đi vào cấu trúc Tensor 4D và cách biến phép tích chập Conv2d thành nhân ma trận."
+
+--------------------------------------------------------------------------------
+SLIDE 08 — NỀN TẢNG LÕI: TENSOR 4D NCHW & CONV2D QUA IM2COL/SGEMM (366-410)
+--------------------------------------------------------------------------------
+[1. Cấu trúc Tensor 4D (tensor.hpp)]
+- Bộ nhớ phẳng liên tiếp: Lưu giá trị và đạo hàm trên mảng 1 chiều chuẩn NCHW
+  thay cho mảng nhiều chiều lồng nhau, giúp hạn chế cache miss.
+- Ánh xạ tọa độ (n, c, h, w) nhanh theo công thức Horner:
+  idx(n, c, h, w) = ((n×C + c)×H + h)×W + w.
+- Khởi tạo trọng số đúng lý thuyết:
+  + Kaiming/He: N(0, √(2 / fan_in)) cho các lớp Conv đi kèm hàm kích hoạt.
+  + Xavier: N(0, √(2 / (fan_in + fan_out))) cho tầng Head 1×1 tuyến tính.
+
+[2. Conv2d qua im2col/col2im + sgemm (layers.hpp)]
+- Nếu viết tích chập bằng 6–7 vòng for lồng nhau sẽ rất chậm. Đặt K = C_in × k²,
+  M = C_out, Q = H_out × W_out:
+- Forward: Trải mỗi cửa sổ tích chập thành 1 cột của ma trận X_col ∈ R^(K×Q),
+  rồi quy về đúng một phép nhân ma trận GEMM:
+  Y = W × X_col + b ∈ R^(M×Q).
+- Backward giải tích thủ công:
+  + dW += dY × X_col^T
+  + db_c += Σ_q dY_(c,q)
+  + dX_col = W^T × dY, rồi dùng col2im cộng dồn (+=) về dX (phải += vì một
+    pixel đầu vào nằm trong nhiều cửa sổ trượt chồng lấp).
+- Tối ưu hiệu năng: Tái sử dụng trực tiếp ma trận trải X_col giữa forward và
+  backward để giảm cấp phát bộ nhớ; tận dụng BLAS (Apple Accelerate) hoặc
+  tối ưu vòng lặp thân thiện cache và kích hoạt SIMD khi biên dịch -O3.
+
+[Câu nối sang Slide 08B (Trang 8/19)]
+"Để thấy rõ vì sao kỹ thuật im2col/col2im vừa chạy nhanh gấp nhiều lần vòng lặp
+thường vừa tính đúng đạo hàm ngược, slide tiếp theo minh họa trên một ví dụ nhỏ."
+
+--------------------------------------------------------------------------------
+SLIDE 08B (TRANG 8/19 TRONG PDF) — MINH HỌA TRỰC QUAN CONV2D (IM2COL / COL2IM)
+--------------------------------------------------------------------------------
+[1. Forward: im2col + sgemm — Chỉ vào sơ đồ ma trận bên trái]
+- Ví dụ ảnh X 3×3 (a..i) trượt kernel 2×2 (stride=1):
+  + 4 cửa sổ 2×2 được trải thành 4 cột cạnh nhau tạo ma trận X_col ∈ R^(4×4).
+  + Điểm e ở chính giữa nằm trong cả 4 cửa sổ → xuất hiện ở cả 4 cột của X_col.
+- Nhân ma trận duy nhất: xếp M bộ lọc thành M hàng của W → Y = W×X_col + b,
+  tận dụng tối đa Apple Accelerate (AMX/NEON) hoặc SIMD (-O3).
+
+[2. Backward: sgemm + col2im (+=) — Chỉ 3 bước bên phải]
+1. Đạo hàm trọng số & bias: dW += dY×X_col^T, db_c += Σ dY_(c,q) (tái dùng X_col).
+2. Đạo hàm theo cột: dX_col = W^T×dY (cùng hình dạng 4×4 như X_col).
+3. col2im cộng dồn (+=): vì pixel e có mặt ở cả 4 cột, đạo hàm tại e bằng
+   tổng đóng góp của 4 cửa sổ: ∂L/∂e = ∂L/∂e1 + ∂L/∂e2 + ∂L/∂e3 + ∂L/∂e4.
+- Đánh đổi: Tốn thêm RAM tạm cho X_col (~9× với kernel 3×3) để đổi lấy tốc độ
+  nhân ma trận vượt trội trên CPU.
+
+[Câu nối sang Slide 09 (Trang 9/19)]
+"Ngoài Conv2d, vì không có Autograd như PyTorch nên mọi tầng mạng còn lại và
+bộ tối ưu đều phải tự dẫn xuất đạo hàm ngược giải tích bằng tay."
+
+--------------------------------------------------------------------------------
+SLIDE 09 (TRANG 9/19 TRONG PDF) — LAN TRUYỀN NGƯỢC THỦ CÔNG & ADAMW
+--------------------------------------------------------------------------------
+[Luồng mở đầu — Bắt đầu từ Hàm mất mát L ở dải sơ đồ trên cùng]
+"Vì tự cài bằng C++20 không có Autograd, toàn bộ vòng lặp học đi theo dải
+trên slide: Đầu vào x → Forward tính ra dự đoán → Hàm mất mát L đo sai số →
+tính gradient g_i = ∂L/∂y_i truyền ngược về từng tầng → rồi qua Clipping +
+AdamW để cập nhật trọng số θ."
+
+[1. Tách thành phần Backward từng tầng]
+- BatchNorm2d (m = N×H×W, ε = 10^-5; xuôi: x_hat_i = (x_i − μ_c)/√(σ_c²+ε)):
+  + Khi chỉ vào công thức backward, tách rõ 3 đường ảnh hưởng của x_i lên L:
+    ∂L/∂x_i = [γ_c / (m×√(σ_c²+ε))] × ( m×g_i [trực tiếp]
+                                       − Σ_j g_j [qua trung bình μ_c]
+                                       − x_hat_i × Σ_j g_j×x_hat_j [qua phương sai σ_c²] ).
+  + Cập nhật thống kê trượt vào file .bin để suy luận batch=1 ổn định.
+- Bảng 3 tầng còn lại (đạo hàm ngược ∂L/∂x_i từ g_i = ∂L/∂y_i):
+  + LeakyReLU(α = 0,1): ∂L/∂x_i = g_i khi x_i > 0; 0,1·g_i khi x_i ≤ 0 — giữ gradient khác 0 ở miền âm, tránh tắt neuron.
+  + MaxPool2d: gán g_i vào ô cực đại trong cửa sổ 2×2 (các ô khác = 0).
+  + Upsample2x: cộng 4 gradient từ khối 2×2 con về 1 ô gốc.
+
+[2. Quy trình 3 bước cập nhật trọng số (AdamW)]
+1. Global L2 Clipping: giới hạn ||g||_2 ≤ 5,0 (giữ nguyên hướng, hãm bước nhảy tránh bùng nổ).
+2. AdamW (β_1 = 0,9, β_2 = 0,999, ε = 10^-8): tách riêng 2 thành phần trong công thức:
+   θ_(t+1) = θ_t − η_t × ( [m_hat_t / (√v_hat_t + ε)] (quán tính / thích nghi)
+                         + [λ×θ_t] (weight decay) ).
+   Chỉ áp dụng weight decay cho trọng số Conv 4D (bỏ qua bias và tham số BN 1D).
+3. Warmup + Cosine LR: tăng tuyến tính 3 epoch đầu (0,1×η_max → 10^-3), hạ cosine mượt về 10^-5.
+
+[Câu nối sang Slide 10]
+"Tự cài tay backprop bằng C++ luôn có hai bài toán sống còn: hiệu năng CPU và
+độ chính xác tuyệt đối của đạo hàm. Slide 10 trình bày cách nhóm xử lý cả hai."
+
+--------------------------------------------------------------------------------
+SLIDE 10 (TRANG 10/19 TRONG PDF) — TỐI ƯU ĐA LUỒNG THREADPOOL & KIỂM CHỨNG GRAD_CHECK
+--------------------------------------------------------------------------------
+[1. Tối ưu song song hóa CPU (ThreadPool)]
+- Hồ luồng tái sử dụng: Luồng chính và các luồng phụ chia việc theo khối (chunk),
+  tránh chi phí tạo/hủy luồng mỗi batch và ngăn khóa chết khi gọi lồng nhau.
+- Cộng dồn không tranh chấp: Mỗi luồng tính đạo hàm trên vùng đệm riêng rồi gộp
+  kết quả cuối, loại bỏ hoàn toàn khóa đồng bộ bên trong vòng lặp.
+- Kết quả tốc độ trên Apple M5 Pro (Hình 2):
+  Từ 587,8 ms (trước tối ưu) → 531,5 ms (1 luồng) → 122,26 ms/batch (12 luồng),
+  đạt tăng tốc 4,35× so với 1 luồng.
+
+[2. Kiểm chứng sai phân trung tâm (grad_check) & Sanity check]
+- Đối chiếu đạo hàm giải tích với sai phân trung tâm [L(θ+δ) − L(θ−δ)] / (2δ):
+  + TinyYOLO v1: 7/7 PASS giống nhau trên cả Accelerate và C++ thuần.
+  + TinyYOLO v2 (Accelerate): 11/11 PASS toàn bộ các tầng và loss:
+    * LeakyReLU: 1,59×10^-5 | MaxPool2d: 4,91×10^-7 | BatchNorm2d(C=3): 7,65×10^-3
+    * Conv2d (s=1 / s=2): 3,92×10^-4 / 5,36×10^-4 | Block: 4,40×10^-4
+    * Upsample2x: 1,15×10^-5 | ResBlock: 1,08×10^-2
+    * CIoU: 9,22×10^-4 | YoloLoss: 8,58×10^-4
+    * Toàn mạng TinyYOLO v2 Res-FPN: cos = 0,99926 → 11/11 PASS.
+  + Đa nền tảng: Kiểm chứng khớp trên cả macOS (Accelerate) và Linux (C++ thuần;
+    nếu hỏi chi tiết: ở Linux C++ thuần đạt 10/11 tại δ = 0,005 và pass Block
+    với sai số ≤ 0,0022 tại δ = 0,001).
+- Overfit 16 ảnh (sanity check): v1 đạt 85,68%, v2 đạt 99,91% (Recall = 100%).
+
+[Câu nối sang Slide 11]
+"Sau khi chắc chắn động cơ C++20 tính đúng và chạy nhanh, nhóm bắt đầu xây dựng
+mô hình phát hiện đầu tiên là TinyYOLO v1."
+
+--------------------------------------------------------------------------------
+SLIDE 11 (TRANG 11/19 TRONG PDF) — TINYYOLO V1: SƠ ĐỒ DỌC & LOSS/BCE
+--------------------------------------------------------------------------------
+[Quy mô]
+986.524 tham số (~1M), 1,1508 GFLOPs, kích thước checkpoint 3,77 MiB.
+
+[Cột trái — Chỉ từ trên xuống dưới theo sơ đồ khối dọc Input → Output]
+"Ở cột trái là luồng kiến trúc thẳng từ trên xuống dưới của TinyYOLO v1:
+Ảnh RGB 3×320×320 đi qua 5 block tuần tự (mỗi block gồm Conv 3×3 → BN →
+LeakyReLU → MaxPool giảm 2×), đưa tensor từ 16×160² qua Block 2..5 xuống còn
+256×10×10. Sau đó qua Neck Conv 3×3 (256×10×10) và Head Conv 1×1 nén thành
+tensor đầu ra 12×10×10, rồi Decode + NMS để xuất Box + Nhãn."
+
+[Cột phải — Nói gọn Tensor đầu ra + Hàm mất mát tổng quát L_total]
+1. Tensor đầu ra (N, 12, 10, 10) (nói thật ngắn gọn):
+   - Ảnh 320×320 giảm 32× còn lưới 10×10 ô (32×32 px/ô).
+   - Mỗi ô xuất 12 kênh = [0..4] Box 0 + [5..9] Box 1 + [10..11] 2 lớp dùng
+     chung (tối đa 1 nhãn/ô).
+2. Hàm mất mát tổng quát (YoloLoss v1):
+   - L_total = L_coord (tọa độ b*) + [L_obj + 0,5·L_noobj + L_cls] (đều dùng BCE).
+   - Tọa độ (L_coord): chỉ box b* có IoU lớn nhất với GT (responsible box)
+     học tọa độ (hệ số 5, lấy √w, √h để nhấn mạnh sai số trên đầu nhỏ).
+   - BCE ổn định số (cho L_obj, L_noobj với λ_noobj = 0,5, và L_cls):
+     BCE(z, t) = max(z, 0) − z×t + ln(1 + e^(-|z|)), ∂BCE/∂z = σ(z) − t.
+   - Hai phần tách kênh ở Head nhưng cộng dồn gradient về chung Backbone,
+     giúp mạng vừa định vị chuẩn vừa phân biệt đúng helmet / no-helmet.
+
+[Câu nối sang Slide 12 (Trang 12/19)]
+"Chính cấu trúc lưới 10×10 đơn giản này lại bộc lộ 3 nút thắt rất rõ trong
+log huấn luyện ở slide tiếp theo."
+
+--------------------------------------------------------------------------------
+SLIDE 12 (TRANG 12/19 TRONG PDF) — TINYYOLO V1: KẾT QUẢ & CHẨN ĐOÁN LOG TRAIN
+--------------------------------------------------------------------------------
+[Kết quả thực nghiệm]
+- Train 50 epochs trên CPU (12 luồng) hết 45,06 phút.
+- Val tốt nhất: 30,81% (Epoch 49).
+- Test (834 ảnh / 2.603 box): mAP@0.5 = 31,25% (helmet 35,5%, no-helmet 27,0%),
+  tốc độ suy luận 3,34 ms/ảnh (batch=16) / 7,73 ms (batch=1).
+
+[Trích log huấn luyện (runs/yolo_cpp/tiny_yolo_helmet/train.log — 50 ep)]
+Ep  | Train (cls)   | Val loss    | mAP@0.5 | P / R (%)
+----+---------------+-------------+---------+-------------
+ 1  | 14,02 (2,69)  | 9,74        |  3,16%  |  5,1 / 15,7
+ 8  |  4,87 (0,54)  | 6,66 (đáy)  | 11,06%  | 13,7 / 32,1
+20  |  2,84 (0,06)  | 7,87        | 18,78%  | 27,8 / 39,1
+49  |  1,02 (0,002) | 10,17       | 30,81%  | 37,0 / 41,6
+50  |  1,05 (0,002) | 10,20       | 29,95%  | 36,0 / 40,8
+
+[Cách chỉ tay vào bảng log để nói 3 nút thắt gốc rễ]
+1. Overfitting sớm (chỉ vào cột Train vs Val loss):
+   train_loss tụt mạnh từ 14,02 xuống 1,02 (cls_loss về gần 0 ≈ 0,002 — tức
+   mạng học thuộc nhãn train), trong khi val_loss chạm đáy 6,66 ngay từ Epoch 8
+   rồi tăng ngược lên 10,20 ở Epoch 50 do thiếu augmentation mạnh.
+2. Trần Recall kẹt quanh 41,6% (chỉ vào cột R và giải thích lưới 10×10):
+   Mỗi ô 32×32 px chỉ chứa tối đa 1 nhãn GT → mất trắng 14,84% box train
+   (2.727/18.377) và 15,21% box test (396/2.603) ngay khâu gán nhãn.
+3. MSE kém với đầu nhỏ (chỉ vào cột P kẹt ở ~37%):
+   Với đầu <16 px, lệch vài pixel làm MSE thay đổi ít nhưng IoU tụt nặng.
+
+[Câu nối sang Slide 13]
+"Nhìn trực diện bảng log train giúp thấy rõ 3 nút thắt này, và đây chính là cơ
+sở để nhóm thiết kế TinyYOLO v2 giải quyết từng vấn đề một."
+
+--------------------------------------------------------------------------------
+SLIDE 13 — TINYYOLO V2: KIẾN TRÚC RESNET-FPN 3 TẦNG & 9 ANCHORS (568-619)
+--------------------------------------------------------------------------------
+[Giải quyết nút thắt #1 — Xung đột ô lưới & vật thể nhỏ]
+- Nâng cấp backbone dùng khối Residual (ResBlock) và xây dựng FPN 3 tầng đa tỷ lệ
+  từ đầu vào 320×320:
+  + P3 (stride s=8, lưới 40×40): bắt đầu rất nhỏ ở xa.
+  + P4 (stride s=16, lưới 20×20): bắt đầu kích thước trung bình.
+  + P5 (stride s=32, lưới 10×10): bắt đầu lớn ở gần.
+  + Nhánh top-down dùng Upsample2x + Concat để kết hợp ngữ nghĩa sâu với chi
+    tiết biên ở độ phân giải cao.
+- 9 K-Means Anchors (học trực tiếp từ phân bố box tập train, đơn vị px ở 320):
+  + P3 (s=8):  3,0×6,0   |  5,0×10,0  |  7,5×14,5
+  + P4 (s=16): 11,0×22,2 | 13,8×31,5  | 24,0×32,5
+  + P5 (s=32): 18,5×43,0 | 47,5×56,6  | 186×207
+- Đầu ra mỗi tầng: 3 anchor × (5 + 2) = 21 kênh → tổng 3×(40²+20²+10²) = 6.300
+  anchor slots (mỗi slot dự đoán lớp độc lập, thay cho 200 box dùng chung lớp ở v1).
+- Quy mô v2: 2.953.359 tham số (3× v1), 1,9965 GFLOPs (1,73×), checkpoint 11,28 MiB.
+- Hiệu quả trực tiếp: Tỷ lệ xung đột ô lưới trên tập test giảm từ 15,21% xuống
+  chỉ còn 2,15% (56/2.603 box).
+
+[Câu nối sang Slide 14]
+"FPN và 9 anchors đã xử lý xong xung đột ô lưới. Tiếp theo, TinyYOLO v2 giải
+quyết bài toán loss MSE và tình trạng overfitting của v1."
+
+--------------------------------------------------------------------------------
+SLIDE 14 (TRANG 14/19 TRONG PDF) — ĐẦU RA ANCHOR, CIOU LOSS & MOSAIC
+--------------------------------------------------------------------------------
+[1. Đầu ra theo Anchor & Complete IoU (CIoU) Loss]
+- Khác TinyYOLO v1 (đoán thẳng w, h): ở v2 mỗi anchor xuất riêng 7 giá trị
+  (t_x, t_y, t_w, t_h, obj, c_0, c_1), trong đó (t_w, t_h) chỉ là độ co giãn
+  quanh kích thước mẫu (a_w, a_h):
+  c_x = (j + 2×σ(t_x) − 0,5) / S,   w = a_w × [2×σ(t_w)]² (tương tự c_y, h).
+- Ghép anchor lúc train: nhận mọi anchor có tỷ lệ cạnh thỏa điều kiện
+  max(w/a_w, a_w/w) < 4 và max(h/a_h, a_h/h) < 4 (tự chia đầu nhỏ-vừa-lớn vào P3/P4/P5).
+- CIoU Loss (ε = 10^-7) tối ưu đồng thời 3 yếu tố:
+  L_CIoU = 1 − IoU + ρ²(b, g)/c² + α×v,
+  (với v đo sai lệch tỷ lệ khung hình: (4/π²) × (arctan(w_G/h_G) − arctan(w_B/h_B))²).
+- Ổn định Objectness:
+  + Gán nhãn dương bằng chính giá trị IoU (gắn điểm tự tin với độ khớp).
+  + Khởi tạo bias objectness = −4,5 (giảm xác suất dương giả ban đầu).
+  + Cân bằng trọng số 3 tầng (4,0 / 1,0 / 0,4, ưu tiên tầng P3 nhiều ô nền),
+    pos weight = 10 và label smoothing = 0,05.
+
+[2. Augmentation & Lịch huấn luyện 80 epochs]
+- Mosaic 4 ảnh (p = 0,5), tắt ở 10 epoch cuối để mạng tinh chỉnh trên phân bố
+  ảnh gốc.
+- Affine: Scale [0,70; 1,30], Translate ±0,15, lật ngang (p = 0,5).
+- Nhiễu màu sắc: Biến đổi độ sáng, kênh màu RGB và độ tương phản [0,85; 1,15]
+  giúp chống quá khớp điều kiện sáng.
+- Lịch học: 80 epochs, batch 16, warmup 3 ep (0,1×η_max → 10^-3), cosine → 10^-5,
+  weight decay λ = 10^-3; chạy 12 luồng CPU hết 105,25 phút.
+
+[Câu nối sang Slide 15]
+"Khi ghép đồng bộ cả 3 mảnh ghép kiến trúc, hàm loss và Mosaic, quá trình hội
+tụ và kết quả trên tập test của TinyYOLO v2 đã lột xác hoàn toàn."
+
+--------------------------------------------------------------------------------
+SLIDE 15 — HỘI TỤ HUẤN LUYỆN & KHẢO SÁT NGƯỠNG TINY V2 (656-688)
+--------------------------------------------------------------------------------
+[Bên trái — Đường cong hội tụ (Hình 3)]
+- Chấm dứt hoàn toàn overfit: val_loss giảm đơn điệu từ 6,5444 xuống 3,7428
+  (ngược hẳn với đường đi lên của v1).
+- val mAP@0.5 đạt đỉnh 76,22% ở Epoch 78. Từ Epoch 71 trở đi (sau khi tắt Mosaic),
+  train_loss giảm rõ rệt về 3,4540 và mAP vọt lên mức cao nhất.
+
+[Bên phải — Khảo sát ngưỡng tin cậy conf trên 834 ảnh test & Hình 4]
+- conf = 0,05 (chuẩn đo mAP): mAP@0.5 = 77,19%, P = 25,91%, R = 83,83%, F1 = 39,59%.
+- conf = 0,25 (hiển thị trực quan): P = 52,77%, R = 80,78%, F1 = 63,84%.
+- conf = 0,55 (điểm cân bằng thực tế): P = 85,12%, R = 71,44%, F1 = 77,68%.
+- Theo từng lớp (Hình 4): helmet đạt 80,0%, no-helmet đạt 74,3% — cải thiện
+  rất cân bằng so với HOG-SVM và TinyYOLO v1.
+
+[Câu nối sang Slide 16]
+"TinyYOLO v2 tự cài đặt từ đầu đã đạt 77,19%, vậy mức này đứng ở đâu khi đặt
+cạnh một mô hình tiêu chuẩn công nghiệp như YOLOv8s pretrained COCO?"
+
+--------------------------------------------------------------------------------
+SLIDE 16 — BASELINE CHUẨN: YOLOV8S PRETRAINED COCO (689-724)
+--------------------------------------------------------------------------------
+[Cấu hình & Quy mô — mốc upper bound để đối chiếu]
+- Kiến trúc Ultralytics CSPDarknet + SPPF + PAN-FPN (3 tầng 80/40/20), cơ chế
+  anchor-free + DFL (Distribution Focal Loss) + Task-Aligned Assigner.
+- 11,126M tham số (gấp 3,77× TinyYOLO v2), 28,4 GFLOPs (gấp 14,2×), weights 21,48 MiB.
+- Fine-tune 50 epochs ở độ phân giải 640×640 Letterbox trên GPU Apple MPS mất
+  11.543,60 s (≈ 3,21 giờ); best val mAP@0.5 đạt 93,62% (Epoch 46).
+
+[Kết quả Test (834 ảnh / 2.603 box)]
+- helmet:    P = 91,7% | R = 90,9% | AP@0.5 = 94,4% | AP50:95 = 68,3%
+- no-helmet: P = 91,8% | R = 88,1% | AP@0.5 = 93,6% | AP50:95 = 67,8%
+- Trung bình: P = 91,79% | R = 89,49% | mAP@0.5 = 94,02% | mAP50:95 = 68,08%.
+
+[Câu nối sang Slide 17]
+"Bây giờ em tổng hợp toàn bộ 6 mô hình từ ML cổ điển đến YOLO trên cùng bảng
+benchmark để nhìn bức tranh toàn cảnh."
+
+--------------------------------------------------------------------------------
+SLIDE 17 — BENCHMARK TỔNG HỢP 6 CẤU HÌNH ML CỔ ĐIỂN VÀ YOLO (725-779)
+--------------------------------------------------------------------------------
+[Bảng 1 — Độ chính xác Detection trên Test (%)]
+Nhóm HOG--SVM (688 ảnh / 897 box):
+- Sliding window + HOG : H 3,38 | NH 3,35 | mAP50 = 3,37%  | mAP50:95 = 1,51%
+- ROI + HOG--SVM       : H 10,85| NH 1,92 | mAP50 = 6,38%  | mAP50:95 = 3,09%
+- Hybrid + HOG--SVM    : H 18,08| NH 0,69 | mAP50 = 9,39%  | mAP50:95 = 2,55%
+
+Nhóm YOLO (834 ảnh / 2.603 box):
+- TinyYOLO v1 (C++20)  : H 35,5 | NH 27,0 | mAP50 = 31,25% | mAP50:95 = ---
+- TinyYOLO v2 (C++20)  : H 80,0 | NH 74,3 | mAP50 = 77,19% | mAP50:95 = ---
+- YOLOv8s pretrained   : H 94,4 | NH 93,6 | mAP50 = 94,02% | mAP50:95 = 68,08%
+
+[Bảng 2 — Tốc độ xử lý CPU (ms/ảnh)]
+- Sliding win. (i5-8250U, b=1): 260,70 ms
+- ROI + HOG    (i5-8250U, b=1): 307,88 ms
+- Hybrid       (i5-8250U, b=1):  33,38 ms
+- TinyYOLO v1  (M5 Pro, b=16/1): 3,34 / 7,73 ms
+- TinyYOLO v2  (M5 Pro, b=16/1): 4,07 / 12,30 ms
+- YOLOv8s infer (M5 Pro, b=1): 147,90 ms (~151,10 ms tổng; 0,8 ms trên GPU MPS)
+
+[2 Lưu ý minh bạch bắt buộc phải nói rõ khi thuyết trình bảng này]
+1. Giao thức test khác nhau giữa 2 nhóm: HOG test trên 688 ảnh (≤ 3 đầu/ảnh),
+   còn YOLO test trên toàn bộ 834 ảnh sạch. Số liệu AP50 của YOLO lấy 1 chữ số
+   thập phân theo log, HOG lấy 2 chữ số từ JSON.
+2. Phần cứng & batch đo khác nhau: HOG đo trung vị 4 luồng trên i5-8250U;
+   TinyYOLO đo forward+decode+NMS trên Apple M5 Pro (b=16 và b=1, v2 tại
+   conf=0,25); YOLOv8s tốn 147,90 ms infer CPU (0,8 ms GPU MPS).
+
+[Câu chuyển sang Slide Kết luận (Trang 18/18)]
+- Nếu nhường bạn khác nói Slide 18/18: "Từ bảng benchmark này có thể thấy
+  TinyYOLO v2 tự cài C++20 đã đạt 82,1% độ chính xác của YOLOv8s dù nhỏ hơn
+  3,77× và GFLOPs thấp hơn 14,2×; phần kết luận và hướng phát triển tiếp theo
+  xin mời bạn ... trình bày."
+- Nếu bạn chốt luôn Slide 18/18: nhấn 3 ý đạt được, 3 hạn chế trung thực (122
+  nhóm tên tệp trùng giữa các split, chưa làm ablation tách riêng FPN/CIoU/Mosaic,
+  ảnh 320 còn mờ với đầu cực nhỏ + hai nhóm đo trên phần cứng khác nhau), và
+  3 hướng phát triển (test camera độc lập, thử 416/640 Letterbox + distillation
+  từ YOLOv8s, đo lại latency batch=1 trên cùng phần cứng).
+
+================================================================================
+PHẦN 3: BỘ CÂU HỎI PHẢN BIỆN HAY GẶP & TRẢ LỜI GỌN
+================================================================================
+
+Hỏi 1: Tại sao Conv2d lại đổi qua im2col + sgemm mà không viết vòng lặp tích chập?
+Trả lời: Tích chập trực tiếp truy cập bộ nhớ nhảy cóc qua nhiều chiều nên
+cache miss rất cao và khó tận dụng SIMD/BLAS. im2col đánh đổi một ít RAM tạm để
+biến toàn bộ tích chập thành phép nhân ma trận dày đặc sgemm, tận dụng tối đa
+Apple Accelerate (cblas_sgemm) trên macOS hoặc vòng lặp i→k→j tối ưu cache
+trên Pure C++.
+
+Hỏi 2: Tại sao col2im khi backward lại phải cộng dồn (+=) thay vì gán (=)?
+Trả lời: Vì lúc forward, một pixel đầu vào nằm trong nhiều cửa sổ trượt 3×3
+chồng lấp nhau. Theo quy tắc dây chuyền (chain rule) cho biến có nhiều nhánh
+ảnh hưởng, gradient tại pixel đó bằng tổng gradient dội ngược từ mọi cửa sổ.
+
+Hỏi 3: Tại sao checkpoint .bin bắt buộc phải lưu running_mean và running_var
+của BatchNorm2d?
+Trả lời: Lúc suy luận thường truyền từng ảnh (batch=1), phương sai của 1 ảnh
+không đại diện cho phân bố tập dữ liệu và dễ gây sai lệch. Vì vậy lúc eval
+phải dùng thống kê trung bình trượt (running_mean/var) đã tích lũy lúc train.
+
+Hỏi 4: Tại sao AdamW chỉ weight decay lên kernel Conv2d 4D, bỏ qua bias và γ, β?
+Trả lời: Ép bias hay các tham số dịch/co giãn γ, β của BatchNorm về 0 sẽ phá
+vỡ khả năng căn chỉnh phân bố đặc trưng của lớp chuẩn hóa và làm mạng khó học;
+weight decay chỉ nên kiểm soát độ lớn ma trận trọng số tích chập.
+
+Hỏi 5: Tại sao grad_check của BatchNorm2d (7,65e-3) và ResBlock (1,08e-2) cao
+hơn LeakyReLU (1,59e-5) mà vẫn tính PASS?
+Trả lời: Vì phép kiểm tra chạy bằng float32 (độ chính xác ~7 chữ số) qua nhiều
+tầng có chuẩn hóa phương sai và điểm gãy không trơn của LeakyReLU tại 0, nên
+sai số sai phân hữu hạn tích lũy ở mức 10^-3 đến 10^-2. Quan trọng nhất là
+toàn mạng TinyYOLO v2 Res-FPN đạt độ tương đồng hướng gradient cos = 0,99926
+và overfit 16 ảnh đạt 99,91% (Recall = 100%).
+
+Hỏi 6: Nếu muốn đẩy TinyYOLO v2 từ 77,19% lên gần mốc 94% của YOLOv8s thì bước
+tiếp theo là gì?
+Trả lời: Có 3 hướng chính đã tổng kết ở Slide 19: (1) tăng đầu vào lên 416
+hoặc 640 kết hợp Letterbox để giữ chi tiết vì 47,87% box test nhỏ hơn 0,25%
+diện tích ảnh; (2) làm ablation study tinh chỉnh từng thành phần; (3) dùng
+Knowledge Distillation để chưng cất tri thức từ YOLOv8s sang TinyYOLO v2 mà
+vẫn giữ kích thước mạng gọn nhẹ.
+
+================================================================================
+PHẦN 4: GỢI Ý PHÂN BỔ THỜI GIAN NÓI (TỔNG ~6–7 PHÚT)
+================================================================================
+
+- Slides 07–10 (Động cơ C++20 From Scratch): ~2,0 phút
+  (Tập trung lý do im2col, ThreadPool 4,35× và grad_check 11/11; không đọc
+  từng phương trình chi tiết.)
+- Slides 11–12 (TinyYOLO v1 & 3 nút thắt): ~1,5 phút
+  (Nhấn thật rõ cấu trúc 12 kênh đầu ra và 3 nguyên nhân khiến kẹt ở 31,25%.)
+- Slides 13–15 (TinyYOLO v2): ~2,0 phút
+  (Khớp từng cải tiến v2 với 3 lỗi của v1, chốt bước nhảy 31,25% → 77,19%.)
+- Slides 16–18 (YOLOv8s & Benchmark tổng hợp): ~1,5 phút
+  (Chốt sự đánh đổi độ chính xác / tham số / tốc độ CPU và lưu ý giao thức đo.)
+================================================================================
